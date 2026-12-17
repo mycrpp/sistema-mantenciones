@@ -2,21 +2,28 @@
 
 Los clientes piden la **mantención de su vehículo desde el mismo portal de Odoo** (sin links externos). Al enviarla se crea el ingreso a taller y **se avisa al taller y al encargado del vehículo**.
 
-**Demo navegable:** https://mycrpp.github.io/sistema-mantenciones/ (datos de ejemplo; el botón "Enviar solicitud" muestra lo que recibe cada persona).
+**Demo navegable:** https://mycrpp.github.io/sistema-mantenciones/ (datos de ejemplo). Entra a la pestaña **🛠️ Mantenciones**; el botón "Enviar solicitud" muestra lo que recibe cada persona.
 
-| Formulario en el portal | Después de enviar |
-|---|---|
-| ![](docs/capturas/10-mantencion.png) | ![](docs/capturas/11-mantencion-enviada.png) |
+**Mantenciones** es una sección propia del portal, junto a **En taller** (que sigue igual: dónde está el auto y cómo va la reparación). Ambas se pueden filtrar.
+
+| Mantenciones (con filtros) | Formulario | Después de enviar |
+|---|---|---|
+| ![](docs/capturas/12-mantenciones.png) | ![](docs/capturas/10-mantencion.png) | ![](docs/capturas/11-mantencion-enviada.png) |
 
 ## Cómo funciona
 
-1. En **En taller** (`/my/taller`) el cliente pulsa **Solicitar mantención** (`/my/taller/mantencion`).
+1. En la pestaña **Mantenciones** (`/my/mantenciones`) el cliente pulsa **Solicitar mantención** (`/my/mantenciones/nueva`).
 2. Elige la **patente** (solo ve los vehículos de su empresa), el **taller**, la fecha preferida, el kilometraje, describe la mantención y puede subir fotos.
 3. Se crea un **Ingreso a taller** en estado *Agendado*, tipo *Mantención*, marcado como pedido desde el portal.
 4. **Avisos:** el taller (contacto marcado como taller) y el encargado del vehículo (*Responsable de flota* del vehículo) reciben un correo y quedan siguiendo el ingreso. Al encargado se le crea la tarea *Confirmar mantención con el taller*. El aviso es una nota interna: el cliente no la recibe.
-5. El cliente ve la solicitud y cada avance del taller en **En taller**, como cualquier ingreso.
+5. El cliente ve sus solicitudes en **Mantenciones** y el detalle de cada una (estado, taller, novedades y mensajes) igual que en En taller.
 
-**Link directo por vehículo** (para un QR pegado en el auto): `/my/taller/mantencion?patente=RTKP45`
+## Filtros
+
+- **Mantenciones:** estado (Agendadas, En curso, Terminadas, Canceladas, Todas), taller, búsqueda por patente o modelo y orden.
+- **En taller:** los filtros de siempre (En taller, Entregados, Todos) más taller, tipo (Reparación o Mantención) y búsqueda por patente o modelo.
+
+**Link directo por vehículo** (para un QR pegado en el auto): `/my/mantenciones/nueva?patente=RTKP45`
 
 En el backend: Flota → Taller → Ingresos a taller → filtro **Mantenciones pedidas en el portal**.
 

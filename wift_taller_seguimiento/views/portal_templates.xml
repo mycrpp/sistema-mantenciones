@@ -4,10 +4,12 @@
     <template id="portal_breadcrumbs_workshop" inherit_id="portal.portal_breadcrumbs" priority="40">
         <xpath expr="//ol[hasclass('o_portal_submenu')]" position="inside">
             <li t-if="page_name == 'workshop_visit'" t-attf-class="breadcrumb-item #{'active' if not visit else ''}">
-                <a t-if="visit" href="/my/taller">Mis autos en taller</a>
+                <a t-if="visit and visit.request_type == 'maintenance'" href="/my/mantenciones">Mantenciones</a>
+                <a t-elif="visit" href="/my/taller">Mis autos en taller</a>
                 <t t-else="">Mis autos en taller</t>
             </li>
-            <li t-if="page_name == 'workshop_maintenance'" class="breadcrumb-item"><a href="/my/taller">Mis autos en taller</a></li>
+            <li t-if="page_name == 'maintenance_list'" class="breadcrumb-item active">Mantenciones</li>
+            <li t-if="page_name == 'workshop_maintenance'" class="breadcrumb-item"><a href="/my/mantenciones">Mantenciones</a></li>
             <li t-if="page_name == 'workshop_maintenance'" class="breadcrumb-item active">Solicitar mantención</li>
             <li t-if="page_name == 'workshop_visit' and visit" class="breadcrumb-item active">
                 <t t-out="visit.license_plate or visit.name"/>
@@ -29,6 +31,14 @@
                 <t t-set="placeholder_count" t-value="'workshop_visit_count'"/>
                 <t t-set="config_card" t-value="True"/>
             </t>
+            <t t-call="portal.portal_docs_entry">
+                <t t-set="icon" t-value="'/wift_taller_seguimiento/static/description/icon.svg'"/>
+                <t t-set="title">Mantenciones</t>
+                <t t-set="url" t-value="'/my/mantenciones'"/>
+                <t t-set="text">Pide la mantención de tus vehículos y revisa su estado</t>
+                <t t-set="placeholder_count" t-value="'maintenance_visit_count'"/>
+                <t t-set="config_card" t-value="True"/>
+            </t>
         </div>
     </template>
 
@@ -42,6 +52,7 @@
                     <span t-out="section['icon']"/>
                     <span t-out="section['label']"/>
                     <span t-if="section['key'] == 'taller' and wift_taller_count" class="o_wift_tab_count" t-out="wift_taller_count"/>
+                    <span t-if="section['key'] == 'mantenciones' and wift_maintenance_count" class="o_wift_tab_count" t-out="wift_maintenance_count"/>
                 </a>
             </t>
         </nav>
@@ -84,13 +95,9 @@
             <t t-call="portal.portal_searchbar">
                 <t t-set="title">Mis autos en taller</t>
             </t>
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
-                <h1 class="o_wift_title mb-0">Tus autos en taller 🚗</h1>
-                <a href="/my/taller/mantencion" class="btn btn-primary o_wift_btn_maintenance">
-                    <i class="fa fa-wrench me-1"/> Solicitar mantención
-                </a>
-            </div>
-            <p class="text-muted mt-2">Aquí puedes ver dónde está cada auto y cómo avanza su reparación.</p>
+            <h1 class="o_wift_title mt-3">Tus autos en taller 🚗</h1>
+            <p class="text-muted">Aquí puedes ver dónde está cada auto y cómo avanza su reparación.</p>
+            <t t-call="wift_taller_seguimiento.wift_visit_filters"/>
             <div t-if="not visits" class="alert alert-info mt-3">
                 No tienes vehículos en esta categoría. Cuando uno de tus autos ingrese a un taller, lo verás aquí.
             </div>
@@ -351,10 +358,89 @@
                     </div>
                     <div class="d-flex gap-2 mt-4">
                         <button type="submit" class="btn btn-primary"><i class="fa fa-paper-plane me-1"/> Enviar solicitud</button>
-                        <a href="/my/taller" class="btn btn-link">Cancelar</a>
+                        <a href="/my/mantenciones" class="btn btn-link">Cancelar</a>
                     </div>
                 </form>
             </div>
+            </div>
+        </t>
+    </template>
+
+    <!-- Filtros de los listados (patente, taller y tipo) -->
+    <template id="wift_visit_filters" name="Filtros de ingresos">
+        <form t-att-action="filter_action" method="get" class="o_wift_filters row g-2 align-items-end mt-2 mb-3">
+            <input type="hidden" name="filterby" t-att-value="filterby"/>
+            <input type="hidden" name="sortby" t-att-value="sortby"/>
+            <div class="col-12 col-md-4">
+                <label class="form-label small text-muted mb-1" for="wift_q">Patente o modelo</label>
+                <input type="search" name="q" id="wift_q" class="form-control" t-att-value="filter_q" placeholder="Ej: ABCD12 o Hilux"/>
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small text-muted mb-1" for="wift_taller">Taller</label>
+                <select name="taller" id="wift_taller" class="form-select">
+                    <option value="">Todos</option>
+                    <t t-foreach="filter_workshops" t-as="w">
+                        <option t-att-value="w.id" t-att-selected="w.id == filter_taller" t-out="w.name"/>
+                    </t>
+                </select>
+            </div>
+            <div t-if="filter_with_type" class="col-6 col-md-3">
+                <label class="form-label small text-muted mb-1" for="wift_tipo">Tipo</label>
+                <select name="tipo" id="wift_tipo" class="form-select">
+                    <option value="">Todos</option>
+                    <option value="repair" t-att-selected="filter_tipo == 'repair'">Reparación</option>
+                    <option value="maintenance" t-att-selected="filter_tipo == 'maintenance'">Mantención</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-secondary flex-fill"><i class="fa fa-filter me-1"/>Filtrar</button>
+                <a t-if="filter_q or filter_taller or filter_tipo" t-att-href="filter_action" class="btn btn-link px-1">Limpiar</a>
+            </div>
+        </form>
+    </template>
+
+    <!-- Listado de mantenciones -->
+    <template id="portal_my_maintenances" name="Mis mantenciones">
+        <t t-call="portal.portal_layout">
+            <t t-set="breadcrumbs_searchbar" t-value="True"/>
+            <div class="o_wift_portal">
+            <t t-call="wift_taller_seguimiento.wift_portal_nav"/>
+            <t t-call="portal.portal_searchbar">
+                <t t-set="title">Mantenciones</t>
+            </t>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+                <h1 class="o_wift_title mb-0">Mantenciones 🛠️</h1>
+                <a t-if="can_request" href="/my/mantenciones/nueva" class="btn btn-primary">
+                    <i class="fa fa-plus me-1"/> Solicitar mantención
+                </a>
+            </div>
+            <p class="text-muted mt-2">Pide la mantención de tus vehículos y sigue cada solicitud hasta la entrega.</p>
+            <t t-call="wift_taller_seguimiento.wift_visit_filters"/>
+            <div t-if="not visits" class="alert alert-info mt-3">
+                No hay mantenciones con estos filtros.
+            </div>
+            <t t-else="" t-call="portal.portal_table">
+                <thead>
+                    <tr>
+                        <th>Patente</th>
+                        <th>Vehículo</th>
+                        <th>Taller</th>
+                        <th>Fecha</th>
+                        <th>Motivo</th>
+                        <th class="text-end">Estado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr t-foreach="visits" t-as="visit">
+                        <td><a t-att-href="visit.get_portal_url()"><span class="o_wift_plate" t-out="visit.license_plate or '-'"/></a></td>
+                        <td t-out="visit.vehicle_id.model_id.display_name"/>
+                        <td t-out="visit.workshop_id.name"/>
+                        <td><span t-field="visit.date_in" t-options="{'widget': 'date'}"/></td>
+                        <td class="text-truncate" style="max-width: 280px;" t-out="visit.reason"/>
+                        <td class="text-end"><t t-call="wift_taller_seguimiento.workshop_state_badge"/></td>
+                    </tr>
+                </tbody>
+            </t>
             </div>
         </t>
     </template>

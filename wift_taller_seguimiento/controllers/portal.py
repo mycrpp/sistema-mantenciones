@@ -17,6 +17,7 @@ WIFT_PORTAL_SECTIONS = [
     ("evaluacion", "Evaluación", "⭐", "/fleet-portal/evaluacion"),
     ("flota", "Flota", "🚙", "/fleet-portal/flota"),
     ("taller", "En taller", "🔧", "/my/taller"),
+    ("mantenciones", "Mantenciones", "🛠️", "/my/mantenciones"),
     ("facturas", "Facturas", "🧾", "/fleet-portal/facturas"),
     ("gastos", "Gastos", "💳", "/fleet-portal/gastos"),
     ("casos", "Casos", "📨", "/fleet-portal/casos"),
@@ -42,14 +43,23 @@ class WorkshopTrackingPortal(CustomerPortal):
             for key, label, icon, url in WIFT_PORTAL_SECTIONS
             if key != "dashboard" or self._wift_show_dashboard()
         ]
+        pending_maintenance = (
+            Visit.search_count([("request_type", "=", "maintenance"), ("state", "=", "scheduled")])
+            if not request.env.user._is_public() and Visit.has_access("read") else 0)
         return {
             "wift_sections": sections,
             "wift_active_section": active,
             "wift_taller_count": open_count,
+            "wift_maintenance_count": pending_maintenance,
         }
 
     def _prepare_home_portal_values(self, counters):
         values = super()._prepare_home_portal_values(counters)
+        if "maintenance_visit_count" in counters:
+            Visit = request.env["fleet.workshop.visit"]
+            values["maintenance_visit_count"] = (
+                Visit.search_count([("request_type", "=", "maintenance")])
+                if Visit.has_access("read") else 0)
         if "workshop_visit_count" in counters:
             Visit = request.env["fleet.workshop.visit"]
             values["workshop_visit_count"] = (
@@ -63,6 +73,31 @@ class WorkshopTrackingPortal(CustomerPortal):
         if only_open:
             domain.append(("state", "not in", ("delivered", "cancelled")))
         return domain
+
+    def _visit_extra_filters(self, kw, with_type=True):
+        """Filtros comunes de los listados: patente/modelo, taller y tipo de ingreso."""
+        domain = []
+        q = (kw.get("q") or "").strip()
+        if q:
+            # Los usuarios del portal no leen fleet.vehicle: se buscan los vehículos en sudo
+            # y el resultado se sigue limitando por las reglas de acceso de los ingresos.
+            vehicles = request.env["fleet.vehicle"].sudo().with_context(active_test=False).search(
+                ["|", ("license_plate", "ilike", q.replace(" ", "")), ("model_id.name", "ilike", q)])
+            domain.append(("vehicle_id", "in", vehicles.ids))
+        workshop_id = kw.get("taller")
+        if workshop_id and str(workshop_id).isdigit():
+            domain.append(("workshop_id", "=", int(workshop_id)))
+        tipo = kw.get("tipo")
+        if with_type and tipo in ("repair", "maintenance"):
+            domain.append(("request_type", "=", tipo))
+        return domain, {
+            "filter_q": q,
+            "filter_taller": int(workshop_id) if workshop_id and str(workshop_id).isdigit() else False,
+            "filter_tipo": tipo if with_type and tipo in ("repair", "maintenance") else "",
+            "filter_workshops": request.env["res.partner"].sudo().search(
+                [("is_workshop", "=", True)], order="name"),
+            "filter_with_type": with_type,
+        }
 
     def _workshop_searchbar_filters(self):
         return {
@@ -89,12 +124,14 @@ class WorkshopTrackingPortal(CustomerPortal):
         sortings = self._workshop_searchbar_sortings()
         filterby = filterby if filterby in filters else "open"
         sortby = sortby if sortby in sortings else "date"
-        domain = self._workshop_visit_domain() + filters[filterby]["domain"]
+        extra_domain, filter_values = self._visit_extra_filters(kw)
+        domain = self._workshop_visit_domain() + filters[filterby]["domain"] + extra_domain
 
         total = Visit.search_count(domain)
         pager = portal_pager(
             url="/my/taller",
-            url_args={"sortby": sortby, "filterby": filterby},
+            url_args={"sortby": sortby, "filterby": filterby, "q": filter_values["filter_q"],
+                      "taller": filter_values["filter_taller"] or "", "tipo": filter_values["filter_tipo"]},
             total=total, page=page, step=self._items_per_page)
         visits = Visit.search(
             domain, order=sortings[sortby]["order"],
@@ -113,9 +150,59 @@ class WorkshopTrackingPortal(CustomerPortal):
             "sortby": sortby,
             "searchbar_filters": filters,
             "filterby": filterby,
+            "filter_action": "/my/taller",
         })
+        values.update(filter_values)
         values.update(self._wift_portal_nav_values())
         return request.render("wift_taller_seguimiento.portal_my_workshop_visits", values)
+
+    # Sección Mantenciones -----------------------------------------------------
+    def _maintenance_searchbar_filters(self):
+        return {
+            "pending": {"label": _("Agendadas"), "domain": [("state", "=", "scheduled")]},
+            "progress": {"label": _("En curso"),
+                         "domain": [("state", "not in", ("scheduled", "delivered", "cancelled"))]},
+            "done": {"label": _("Terminadas"), "domain": [("state", "=", "delivered")]},
+            "cancelled": {"label": _("Canceladas"), "domain": [("state", "=", "cancelled")]},
+            "all": {"label": _("Todas"), "domain": []},
+        }
+
+    @http.route(["/my/mantenciones", "/my/mantenciones/page/<int:page>"],
+                type="http", auth="user", website=True)
+    def portal_my_maintenances(self, page=1, sortby=None, filterby=None, **kw):
+        values = self._prepare_portal_layout_values()
+        Visit = request.env["fleet.workshop.visit"]
+        filters = self._maintenance_searchbar_filters()
+        sortings = self._workshop_searchbar_sortings()
+        filterby = filterby if filterby in filters else "all"
+        sortby = sortby if sortby in sortings else "date"
+        extra_domain, filter_values = self._visit_extra_filters(kw, with_type=False)
+        domain = (self._workshop_visit_domain() + [("request_type", "=", "maintenance")]
+                  + filters[filterby]["domain"] + extra_domain)
+        total = Visit.search_count(domain)
+        pager = portal_pager(
+            url="/my/mantenciones",
+            url_args={"sortby": sortby, "filterby": filterby, "q": filter_values["filter_q"],
+                      "taller": filter_values["filter_taller"] or ""},
+            total=total, page=page, step=self._items_per_page)
+        visits = Visit.search(domain, order=sortings[sortby]["order"],
+                              limit=self._items_per_page, offset=pager["offset"]).sudo()
+        request.session["my_workshop_visits_history"] = visits.ids[:100]
+        values.update({
+            "visits": visits,
+            "page_name": "maintenance_list",
+            "default_url": "/my/mantenciones",
+            "pager": pager,
+            "searchbar_sortings": sortings,
+            "sortby": sortby,
+            "searchbar_filters": filters,
+            "filterby": filterby,
+            "filter_action": "/my/mantenciones",
+            "can_request": bool(self._maintenance_vehicles()),
+        })
+        values.update(filter_values)
+        values.update(self._wift_portal_nav_values(active="mantenciones"))
+        return request.render("wift_taller_seguimiento.portal_my_maintenances", values)
 
     @http.route(["/my/taller/<int:visit_id>"], type="http", auth="public", website=True)
     def portal_my_workshop_visit(self, visit_id, access_token=None, **kw):
@@ -132,7 +219,8 @@ class WorkshopTrackingPortal(CustomerPortal):
             "page_name": "workshop_visit",
             "maintenance_submitted": bool(kw.get("solicitud")),
         }
-        values.update(self._wift_portal_nav_values())
+        values.update(self._wift_portal_nav_values(
+            active="mantenciones" if visit_sudo.request_type == "maintenance" else "taller"))
         values = self._get_page_view_values(
             visit_sudo, access_token, values, "my_workshop_visits_history", False, **kw)
         return request.render("wift_taller_seguimiento.portal_my_workshop_visit", values)
@@ -147,8 +235,8 @@ class WorkshopTrackingPortal(CustomerPortal):
     def _maintenance_workshops(self):
         return request.env["res.partner"].sudo().search([("is_workshop", "=", True)], order="name")
 
-    @http.route(["/my/taller/mantencion"], type="http", auth="user", website=True,
-                methods=["GET", "POST"])
+    @http.route(["/my/mantenciones/nueva", "/my/taller/mantencion"], type="http", auth="user",
+                website=True, methods=["GET", "POST"])
     def portal_workshop_maintenance_request(self, **post):
         vehicles = self._maintenance_vehicles()
         workshops = self._maintenance_workshops()
@@ -213,5 +301,5 @@ class WorkshopTrackingPortal(CustomerPortal):
             "post": post,
             "error": error,
         })
-        values.update(self._wift_portal_nav_values())
+        values.update(self._wift_portal_nav_values(active="mantenciones"))
         return request.render("wift_taller_seguimiento.portal_workshop_maintenance_request", values)

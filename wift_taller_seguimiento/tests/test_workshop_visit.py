@@ -112,14 +112,16 @@ class TestWorkshopVisit(HttpCase):
         Visit = self.env["fleet.workshop.visit"]
 
         self.authenticate("cliente1", "cliente1cliente1")
-        res = self.url_open("/my/taller/mantencion?patente=abcd12")
+        res = self.url_open("/my/mantenciones/nueva?patente=abcd12")
         self.assertEqual(res.status_code, 200)
         self.assertIn("ABCD12", res.text)
         self.assertIn("Taller Los Andes", res.text)
-        self.assertIn("Solicitar mantención", self.url_open("/my/taller").text)
+        # La sección Mantenciones es aparte: En taller queda como antes
+        self.assertIn("Solicitar mantención", self.url_open("/my/mantenciones").text)
+        self.assertNotIn("Solicitar mantención", self.url_open("/my/taller").text)
 
         before = Visit.search([])
-        res = self.url_open("/my/taller/mantencion", data={
+        res = self.url_open("/my/mantenciones/nueva", data={
             "csrf_token": http.Request.csrf_token(self),
             "vehicle_id": str(self.vehicle.id),
             "workshop_id": str(self.workshop.id),
@@ -152,7 +154,7 @@ class TestWorkshopVisit(HttpCase):
 
         # Otro cliente no puede pedir mantención para un vehículo ajeno
         self.authenticate("cliente2", "cliente2cliente2")
-        res = self.url_open("/my/taller/mantencion", data={
+        res = self.url_open("/my/mantenciones/nueva", data={
             "csrf_token": http.Request.csrf_token(self),
             "vehicle_id": str(self.vehicle.id),
             "workshop_id": str(self.workshop.id),
@@ -160,3 +162,25 @@ class TestWorkshopVisit(HttpCase):
         })
         self.assertNotIn("ABCD12", res.text)
         self.assertEqual(Visit.search_count([("reason", "=", "Intento")]), 0)
+
+        # Listado de mantenciones y filtros
+        self.authenticate("cliente1", "cliente1cliente1")
+        res = self.url_open("/my/mantenciones")
+        self.assertIn("Mantención de los 45.000 km", res.text)
+        self.assertNotIn("Ruido en frenos", res.text)  # la reparación sigue solo en En taller
+        self.assertIn("Mantención de los 45.000 km",
+                      self.url_open("/my/mantenciones?filterby=pending&q=abcd").text)
+        self.assertNotIn("Mantención de los 45.000 km",
+                         self.url_open("/my/mantenciones?filterby=done").text)
+        self.assertNotIn("Mantención de los 45.000 km",
+                         self.url_open("/my/mantenciones?q=ZZZZ99").text)
+        other_workshop = self.env["res.partner"].create({"name": "Otro Taller", "is_workshop": True})
+        self.assertNotIn("Mantención de los 45.000 km",
+                         self.url_open("/my/mantenciones?taller=%s" % other_workshop.id).text)
+        # En taller: filtro por tipo
+        res = self.url_open("/my/taller?filterby=all&tipo=repair")
+        self.assertIn('href="/my/taller/%s' % self.visit.id, res.text)
+        self.assertNotIn('href="/my/taller/%s' % visit.id, res.text)
+        res = self.url_open("/my/taller?filterby=all&tipo=maintenance&q=ABCD12")
+        self.assertIn('href="/my/taller/%s' % visit.id, res.text)
+        self.assertNotIn('href="/my/taller/%s' % self.visit.id, res.text)
