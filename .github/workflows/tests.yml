@@ -35,8 +35,9 @@ jobs:
           python-version: "3.12"
       - name: Instalar dependencias
         run: |
-          sudo apt-get update && sudo apt-get install -y libldap2-dev libsasl2-dev
-          pip install -r odoo/requirements.txt
+          # python-ldap no se usa en estas pruebas y su compilación falla a veces en el runner
+          grep -v -i "python-ldap" odoo/requirements.txt > requirements-ci.txt
+          pip install -r requirements-ci.txt
       - name: Instalar módulo y correr pruebas
         run: |
           python odoo/odoo-bin --addons-path=odoo/addons,addons \
