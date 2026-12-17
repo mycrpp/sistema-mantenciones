@@ -1,0 +1,46 @@
+name: Pruebas Odoo 19
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: odoo
+          POSTGRES_PASSWORD: odoo
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: addons
+      - uses: actions/checkout@v4
+        with:
+          repository: odoo/odoo
+          ref: "19.0"
+          path: odoo
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependencias
+        run: |
+          sudo apt-get update && sudo apt-get install -y libldap2-dev libsasl2-dev
+          pip install -r odoo/requirements.txt
+      - name: Instalar módulo y correr pruebas
+        run: |
+          python odoo/odoo-bin --addons-path=odoo/addons,addons \
+            -d test_db --db_host=localhost --db_user=odoo --db_password=odoo \
+            -i wift_taller_seguimiento --test-tags /wift_taller_seguimiento \
+            --stop-after-init --without-demo 2>&1 | tee odoo.log
+          ! grep -E "ERROR|FAIL" odoo.log
