@@ -138,7 +138,7 @@ document.querySelectorAll('[data-scope]').forEach(sc=>{
  let f='all',q='';const items=[...sc.querySelectorAll('[data-item]')],empty=sc.querySelector('[data-empty]');
  const apply=()=>{let n=0;items.forEach(it=>{const ok=(f==='all'||(' '+it.dataset.st+' ').includes(' '+f+' '))&&(!q||it.dataset.text.toLowerCase().includes(q));it.style.display=ok?'':'none';n+=ok?1:0});if(empty)empty.style.display=n?'none':''};
  sc.querySelectorAll('.chip[data-f]').forEach(c=>c.onclick=()=>{sc.querySelectorAll('.chip[data-f]').forEach(x=>x.classList.remove('on'));c.classList.add('on');f=c.dataset.f;apply()});
- const i=sc.querySelector('input[data-q]');if(i)i.oninput=()=>{q=i.value.trim().toLowerCase().replace(/\s+/g,'');items.forEach(it=>it.dataset.text=it.dataset.text.replace(/\s+/g,''));apply()};
+ const i=sc.querySelector('input[data-q]');if(i)i.oninput=()=>{q=i.value.trim().toLowerCase().replace(/[\s-]+/g,'');items.forEach(it=>it.dataset.text=it.dataset.text.replace(/[\s-]+/g,''));apply()};
 });
 document.querySelectorAll('[data-pick]').forEach(el=>el.onclick=e=>{if(e.target.closest('a,button,input'))return;const g=el.dataset.group;
  document.querySelectorAll('[data-group="'+g+'"]').forEach(x=>x.classList.remove('sel'));el.classList.add('sel');

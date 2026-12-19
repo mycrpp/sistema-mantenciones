@@ -1,15 +1,25 @@
 from odoo import api, fields, models
 
+from .plate import format_plate
+
 
 class FleetVehicle(models.Model):
     _inherit = "fleet.vehicle"
 
+    license_plate_display = fields.Char(
+        string="Patente", compute="_compute_license_plate_display",
+        help="Patente con guion antes de los números (ej: HJWR-12).")
     workshop_visit_ids = fields.One2many(
         "fleet.workshop.visit", "vehicle_id", string="Ingresos a taller")
     workshop_visit_count = fields.Integer(compute="_compute_workshop_visit_count")
     current_workshop_visit_id = fields.Many2one(
         "fleet.workshop.visit", compute="_compute_workshop_visit_count",
         string="Ingreso a taller en curso")
+
+    @api.depends("license_plate")
+    def _compute_license_plate_display(self):
+        for vehicle in self:
+            vehicle.license_plate_display = format_plate(vehicle.license_plate)
 
     @api.depends("workshop_visit_ids.state")
     def _compute_workshop_visit_count(self):

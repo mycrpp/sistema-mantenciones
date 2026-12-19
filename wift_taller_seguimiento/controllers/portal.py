@@ -9,6 +9,8 @@ from odoo.http import request
 
 from odoo.addons.portal.controllers.portal import CustomerPortal, pager as portal_pager
 
+from ..models.plate import normalize_plate
+
 
 # Menú del portal de clientes de Wift. Ajustar las rutas si en /fleet-portal
 # las secciones usan otras URLs.
@@ -81,8 +83,11 @@ class WorkshopTrackingPortal(CustomerPortal):
         if q:
             # Los usuarios del portal no leen fleet.vehicle: se buscan los vehículos en sudo
             # y el resultado se sigue limitando por las reglas de acceso de los ingresos.
-            vehicles = request.env["fleet.vehicle"].sudo().with_context(active_test=False).search(
-                ["|", ("license_plate", "ilike", q.replace(" ", "")), ("model_id.name", "ilike", q)])
+            Vehicle = request.env["fleet.vehicle"].sudo().with_context(active_test=False)
+            clean = normalize_plate(q)
+            by_plate = Vehicle.search([("license_plate", "!=", False)]).filtered(
+                lambda v: clean and clean in normalize_plate(v.license_plate))
+            vehicles = by_plate | Vehicle.search([("model_id.name", "ilike", q)])
             domain.append(("vehicle_id", "in", vehicles.ids))
         workshop_id = kw.get("taller")
         if workshop_id and str(workshop_id).isdigit():
@@ -119,6 +124,13 @@ class WorkshopTrackingPortal(CustomerPortal):
     def portal_my_workshop_visits(self, page=1, sortby=None, filterby=None, **kw):
         values = self._prepare_portal_layout_values()
         Visit = request.env["fleet.workshop.visit"]
+        if kw.get("auto"):
+            # Enlace desde la Flota: /my/taller?auto=HJWR-12 abre el ingreso en curso de ese auto
+            current = Visit.search(self._workshop_visit_domain(only_open=True)
+                                   + [("license_plate", "=", kw["auto"])], limit=1)
+            if current:
+                return request.redirect("/my/taller/%s" % current.id)
+            kw.setdefault("q", kw["auto"])
 
         filters = self._workshop_searchbar_filters()
         sortings = self._workshop_searchbar_sortings()
@@ -297,7 +309,7 @@ class WorkshopTrackingPortal(CustomerPortal):
             "page_name": "workshop_maintenance",
             "vehicles": vehicles,
             "workshops": workshops,
-            "preselected_plate": (post.get("patente") or "").upper(),
+            "preselected_plate": normalize_plate(post.get("patente")),
             "post": post,
             "error": error,
         })

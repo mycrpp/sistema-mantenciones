@@ -18,12 +18,21 @@ Los clientes piden la **mantención de su vehículo desde el mismo portal de Odo
 4. **Avisos:** el taller (contacto marcado como taller) y el encargado del vehículo (*Responsable de flota* del vehículo) reciben un correo y quedan siguiendo el ingreso. Al encargado se le crea la tarea *Confirmar mantención con el taller*. El aviso es una nota interna: el cliente no la recibe.
 5. El cliente ve sus solicitudes en **Mantenciones** y el detalle de cada una (estado, taller, novedades y mensajes) igual que en En taller.
 
+## Patentes
+
+Todas las patentes se muestran con guion antes de los números (`HJWR-12`), en el portal, en los avisos y en las vistas del módulo. En la base de datos se guardan tal como están, así que nada que dependa de la patente (GPS, integraciones) cambia. Las búsquedas aceptan con o sin guion (`HJWR-12`, `hjwr12`, `HJWR`).
+
+## Navegación entre secciones
+
+- **Flota → En taller:** cada auto en taller abre su seguimiento ya seleccionado (`/my/taller?auto=HJWR-12`). Los autos operativos llevan al formulario de mantención con la patente elegida.
+- **En taller:** la lista "Tus autos en taller" se puede buscar y filtrar; al elegir un auto cambia todo el detalle (estado, pasos, barra de avance, taller y novedades), con animación.
+
 ## Filtros
 
 - **Mantenciones:** estado (Agendadas, En curso, Terminadas, Canceladas, Todas), taller, búsqueda por patente o modelo y orden.
 - **En taller:** los filtros de siempre (En taller, Entregados, Todos) más taller, tipo (Reparación o Mantención) y búsqueda por patente o modelo.
 
-**Link directo por vehículo** (para un QR pegado en el auto): `/my/mantenciones/nueva?patente=RTKP45`
+**Link directo por vehículo** (para un QR pegado en el auto): `/my/mantenciones/nueva?patente=RTKP-45`
 
 En el backend: Flota → Taller → Ingresos a taller → filtro **Mantenciones pedidas en el portal**.
 

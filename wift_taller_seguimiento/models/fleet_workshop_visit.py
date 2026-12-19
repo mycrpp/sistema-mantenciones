@@ -5,6 +5,8 @@ from markupsafe import Markup
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
+from .plate import format_plate, normalize_plate
+
 # Orden del flujo de reparación. El porcentaje se usa en la barra de progreso del portal.
 WORKSHOP_STATES = [
     ("scheduled", "Agendado"),
@@ -51,7 +53,9 @@ class FleetWorkshopVisit(models.Model):
     vehicle_id = fields.Many2one(
         "fleet.vehicle", string="Vehículo", required=True, tracking=True,
         check_company=True, index=True)
-    license_plate = fields.Char(related="vehicle_id.license_plate", string="Patente")
+    license_plate = fields.Char(
+        string="Patente", compute="_compute_license_plate", search="_search_license_plate",
+        help="Patente del vehículo con guion antes de los números (ej: HJWR-12).")
     vehicle_model_id = fields.Many2one(related="vehicle_id.model_id", string="Modelo")
     partner_id = fields.Many2one(
         "res.partner", string="Cliente", required=True, tracking=True, index=True,
@@ -91,6 +95,30 @@ class FleetWorkshopVisit(models.Model):
         "res.partner", string="Solicitado por", readonly=True, copy=False,
         help="Contacto del cliente que pidió la mantención desde el portal.")
     is_portal_request = fields.Boolean(string="Solicitado desde el portal", readonly=True, copy=False)
+
+    @api.depends("vehicle_id.license_plate")
+    def _compute_license_plate(self):
+        for visit in self:
+            visit.license_plate = format_plate(visit.vehicle_id.license_plate)
+
+    def _search_license_plate(self, operator, value):
+        """Busca con o sin guion: 'HJWR-12', 'hjwr12' y 'HJWR' encuentran el mismo auto."""
+        # Odoo 19 convierte "=" en "in" con una lista de valores.
+        if operator == "in" and not isinstance(value, str) and all(isinstance(v, str) for v in value):
+            exact = {normalize_plate(v) for v in value}
+            partial = None
+        elif operator in ("ilike", "like", "=ilike", "=") and isinstance(value, str):
+            exact = {normalize_plate(value)} if operator in ("=", "=ilike") else None
+            partial = normalize_plate(value) if exact is None else None
+        else:
+            return [("vehicle_id.license_plate", operator, value)]
+        vehicles = self.env["fleet.vehicle"].sudo().with_context(active_test=False).search_fetch(
+            [("license_plate", "!=", False)], ["license_plate"])
+        if exact is not None:
+            ids = vehicles.filtered(lambda v: normalize_plate(v.license_plate) in exact).ids
+        else:
+            ids = vehicles.filtered(lambda v: partial in normalize_plate(v.license_plate)).ids
+        return [("vehicle_id", "in", ids)]
 
     @api.depends("vehicle_id")
     def _compute_partner_id(self):

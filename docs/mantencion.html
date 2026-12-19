@@ -124,9 +124,12 @@ header{padding-bottom:14px}
 <form class="card pad" id="f" onsubmit="send(event)">
  <div class="form">
   <div><label>Vehículo *</label><select id="veh" required onchange="who()">
-   <option value="RTKP45|Toyota Hilux 2.4 4x4|Carlos Pérez">RTKP45 · Toyota Hilux 2.4 4x4</option>
-   <option value="SXLD21|Toyota RAV4 Hybrid|Carlos Pérez">SXLD21 · Toyota RAV4 Hybrid</option>
-   <option value="PLHG77|Nissan Navara|Andrea Soto">PLHG77 · Nissan Navara</option></select></div>
+   <option value="RTKP-45|Toyota Hilux 2.4 4x4|Carlos Pérez">RTKP-45 · Toyota Hilux 2.4 4x4</option>
+   <option value="SXLD-21|Toyota RAV4 Hybrid|Carlos Pérez">SXLD-21 · Toyota RAV4 Hybrid</option>
+   <option value="HJWR-12|Hyundai Tucson|Andrea Soto">HJWR-12 · Hyundai Tucson</option>
+   <option value="LKPS-90|Peugeot Partner|Andrea Soto">LKPS-90 · Peugeot Partner</option>
+   <option value="GZTB-67|Toyota Hilux 2.4 4x4|Carlos Pérez">GZTB-67 · Toyota Hilux 2.4 4x4</option>
+   <option value="PLKT-88|Chevrolet Groove|Andrea Soto">PLKT-88 · Chevrolet Groove</option></select></div>
   <div><label>Taller *</label><select id="tal" required onchange="who()">
    <option value="Taller Automotriz Los Andes|Av. Vicuña Mackenna 4860, Macul">Taller Automotriz Los Andes · Macul</option>
    <option value="Servicio Técnico Norte|Av. Recoleta 2210, Recoleta">Servicio Técnico Norte · Recoleta</option></select></div>
@@ -146,7 +149,7 @@ header{padding-bottom:14px}
   </div>
   <p class="sub" style="font-size:12.5px;margin-top:14px">Tú también quedas siguiendo la solicitud y verás cada avance en <b>En taller</b>.</p>
  </div>
- <div class="help" style="margin-top:20px"><b style="font-size:15px">💡 Link directo por patente</b><p>Pega un QR en cada vehículo con su link:<br><code style="color:#fff">/my/mantenciones/nueva?patente=RTKP45</code></p></div>
+ <div class="help" style="margin-top:20px"><b style="font-size:15px">💡 Link directo por patente</b><p>Pega un QR en cada vehículo con su link:<br><code style="color:#fff">/my/mantenciones/nueva?patente=RTKP-45</code></p></div>
 </aside></div>
 </div>
 
@@ -156,7 +159,7 @@ header{padding-bottom:14px}
 <div class="card pad">
  <div class="alert">✅ ¡Listo! Recibimos tu solicitud de mantención. Ya avisamos al taller y al encargado de tu vehículo.</div>
  <div class="alert info">📅 Mantención agendada. El taller confirmará la hora de ingreso; te avisaremos por correo.</div>
- <div style="display:flex;align-items:center;gap:14px"><span class="plate" id="o_pl">RTKP45</span><span class="pill sch"><i></i>Agendado</span></div>
+ <div style="display:flex;align-items:center;gap:14px"><span class="plate" id="o_pl">RTKP-45</span><span class="pill sch"><i></i>Agendado</span></div>
  <div style="margin-top:10px;font-size:19px;font-weight:600" id="o_mo">Toyota Hilux 2.4 4x4</div><div class="sub" style="font-size:13.5px">TAL/2027/00042 · Mantención</div>
  <div class="meta"><div><small>Fecha preferida</small><span id="o_fe"></span></div><div><small>Kilometraje</small><span id="o_km"></span></div><div><small>Taller</small><span id="o_ta"></span></div></div>
 </div>
@@ -181,6 +184,7 @@ function fmt(d){if(!d)return'-';var x=new Date(d);return x.toLocaleDateString('e
 function send(e){e.preventDefault();var v=document.getElementById('veh').value.split('|'),t=document.getElementById('tal').value.split('|'),f=fmt(document.getElementById('fec').value),k=(+document.getElementById('km').value||0).toLocaleString('es-CL')+' km',m=document.getElementById('mot').value;
 var set=function(i,x){document.getElementById(i).textContent=x};set('o_pl',v[0]);set('o_mo',v[1]);set('o_fe',f);set('o_km',k);set('o_ta',t[0]);set('m_to',t[0]+', '+v[2]);set('m_pl',v[0]);set('m_ve',v[0]+' ('+v[1]+')');set('m_ta',t[0]);set('m_fe',f);set('m_km',k);set('m_mo',m);
 document.getElementById('page').classList.add('sent');window.scrollTo(0,0)}
+(function(){var p=(new URLSearchParams(location.search).get('patente')||'').toUpperCase().replace(/[\s-]+/g,'');if(p){var s=document.getElementById('veh');for(var i=0;i<s.options.length;i++){if(s.options[i].value.split('|')[0].replace('-','')===p){s.selectedIndex=i;who();break}}}})();
 if(location.hash=='#enviada'){send({preventDefault:function(){}})}
 </script>
 <footer><div class="wrap" style="display:flex;justify-content:space-between"><span>© 2026 Wift SpA</span><span>Centro de ayuda · Términos y condiciones</span></div></footer>

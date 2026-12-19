@@ -54,6 +54,19 @@ class TestWorkshopVisit(HttpCase):
         self.assertTrue(visit.date_out)
         self.assertEqual(self.vehicle.workshop_visit_count, 1)
 
+    def test_plate_format(self):
+        from odoo.addons.wift_taller_seguimiento.models.plate import format_plate
+        self.assertEqual(format_plate("HJWR12"), "HJWR-12")
+        self.assertEqual(format_plate("hjwr-12"), "HJWR-12")
+        self.assertEqual(format_plate("AB 1234"), "AB-1234")
+        self.assertEqual(format_plate("X9Y"), "X9Y")
+        self.assertEqual(self.visit.license_plate, "ABCD-12")
+        self.assertEqual(self.vehicle.license_plate_display, "ABCD-12")
+        Visit = self.env["fleet.workshop.visit"]
+        for term in ("ABCD-12", "abcd12", "CD-1", "ABCD"):
+            self.assertIn(self.visit, Visit.search([("license_plate", "ilike", term)]), term)
+        self.assertNotIn(self.visit, Visit.search([("license_plate", "ilike", "ZZZZ")]))
+
     def test_portal_access_rules(self):
         Visit = self.env["fleet.workshop.visit"]
         self.assertEqual(Visit.with_user(self.portal_user).search([]), self.visit)
@@ -76,7 +89,7 @@ class TestWorkshopVisit(HttpCase):
         self.authenticate("cliente1", "cliente1cliente1")
         res = self.url_open("/my/taller")
         self.assertEqual(res.status_code, 200)
-        self.assertIn("ABCD12", res.text)
+        self.assertIn("ABCD-12", res.text)
         self.assertIn("Taller Los Andes", res.text)
         res = self.url_open("/my/taller/%s" % self.visit.id)
         self.assertEqual(res.status_code, 200)
@@ -85,10 +98,13 @@ class TestWorkshopVisit(HttpCase):
         self.assertNotIn("Nota interna secreta", res.text)
         res = self.url_open("/my/home")
         self.assertIn("Mis autos en taller", res.text)
+        # Desde la flota: /my/taller?auto=<patente> abre el ingreso en curso del auto
+        res = self.url_open("/my/taller?auto=abcd12")
+        self.assertIn("/my/taller/%s" % self.visit.id, res.url)
         # Otro cliente no puede ver el ingreso
         self.authenticate("cliente2", "cliente2cliente2")
         res = self.url_open("/my/taller/%s" % self.visit.id)
-        self.assertNotIn("ABCD12", res.text)
+        self.assertNotIn("ABCD-12", res.text)
 
     def test_portal_nav_sections(self):
         self.authenticate("cliente1", "cliente1cliente1")
@@ -112,9 +128,9 @@ class TestWorkshopVisit(HttpCase):
         Visit = self.env["fleet.workshop.visit"]
 
         self.authenticate("cliente1", "cliente1cliente1")
-        res = self.url_open("/my/mantenciones/nueva?patente=abcd12")
+        res = self.url_open("/my/mantenciones/nueva?patente=abcd-12")
         self.assertEqual(res.status_code, 200)
-        self.assertIn("ABCD12", res.text)
+        self.assertIn("ABCD-12", res.text)
         self.assertIn("Taller Los Andes", res.text)
         # La sección Mantenciones es aparte: En taller queda como antes
         self.assertIn("Solicitar mantención", self.url_open("/my/mantenciones").text)
@@ -147,7 +163,7 @@ class TestWorkshopVisit(HttpCase):
         note = visit.message_ids.filtered(lambda m: (m.subject or "").startswith("Mantención solicitada"))
         self.assertEqual(len(note), 1)
         self.assertEqual(note.partner_ids, self.workshop | manager.partner_id)
-        self.assertIn("ABCD12", note.subject)
+        self.assertIn("ABCD-12", note.subject)
         self.assertIn(self.workshop, visit.message_partner_ids)
         self.assertIn(manager.partner_id, visit.message_partner_ids)
         self.assertEqual(visit.activity_ids.user_id, manager)
@@ -160,7 +176,7 @@ class TestWorkshopVisit(HttpCase):
             "workshop_id": str(self.workshop.id),
             "reason": "Intento",
         })
-        self.assertNotIn("ABCD12", res.text)
+        self.assertNotIn("ABCD-12", res.text)
         self.assertEqual(Visit.search_count([("reason", "=", "Intento")]), 0)
 
         # Listado de mantenciones y filtros
@@ -181,6 +197,6 @@ class TestWorkshopVisit(HttpCase):
         res = self.url_open("/my/taller?filterby=all&tipo=repair")
         self.assertIn('href="/my/taller/%s' % self.visit.id, res.text)
         self.assertNotIn('href="/my/taller/%s' % visit.id, res.text)
-        res = self.url_open("/my/taller?filterby=all&tipo=maintenance&q=ABCD12")
+        res = self.url_open("/my/taller?filterby=all&tipo=maintenance&q=ABCD-12")
         self.assertIn('href="/my/taller/%s' % visit.id, res.text)
         self.assertNotIn('href="/my/taller/%s' % self.visit.id, res.text)

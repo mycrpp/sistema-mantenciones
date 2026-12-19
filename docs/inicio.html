@@ -138,10 +138,10 @@ tr[data-pick].sel td{background:#F1F7FB}.gpsitem.sel{background:#F1F7FB;border-r
 <div class="g2">
  <div class="card pad"><h3><span class="ic">✨</span>Novedades recientes</h3>
   <ul class="tl">
-   <li><small>Hoy, 10:35</small><b>RTKP45 · Cambio de aceite y filtros listo</b><p>Seguimos con los frenos. Entrega estimada mañana a mediodía.</p></li>
-   <li class="s"><small>Hoy, 08:12</small><b>Caso #1042 actualizado</b><p>Asignamos un auto de reemplazo para SXLD21 mientras llegan los repuestos.</p></li>
+   <li><small>Hoy, 10:35</small><b>RTKP-45 · Cambio de aceite y filtros listo</b><p>Seguimos con los frenos. Entrega estimada mañana a mediodía.</p></li>
+   <li class="s"><small>Hoy, 08:12</small><b>Caso #1042 actualizado</b><p>Asignamos un auto de reemplazo para SXLD-21 mientras llegan los repuestos.</p></li>
    <li><small>Ayer, 16:40</small><b>Nueva factura F-20931 disponible</b><p>Suscripción diciembre · $3.960.000</p></li>
-   <li class="s" style="padding-bottom:0"><small>Lun 14 dic</small><b>Siniestro S-221 cerrado</b><p>La reparación de PLKT88 terminó y el auto volvió a operar.</p></li>
+   <li class="s" style="padding-bottom:0"><small>Lun 14 dic</small><b>Siniestro S-221 cerrado</b><p>La reparación de PLKT-88 terminó y el auto volvió a operar.</p></li>
   </ul></div>
  <div>
   <div class="card pad" style="background:linear-gradient(135deg,#EAF3F9,#fff)"><div style="display:flex;align-items:center;gap:14px"><svg width="140" height="86" viewBox="0 0 210 130">
@@ -160,11 +160,11 @@ tr[data-pick].sel td{background:#F1F7FB}.gpsitem.sel{background:#F1F7FB;border-r
  <g><circle cx="66" cy="102" r="17" fill="#36474F"/><circle cx="66" cy="102" r="8" fill="#DCE7EE"/><circle cx="66" cy="102" r="3" fill="#36474F"/></g>
  <g><circle cx="152" cy="102" r="17" fill="#36474F"/><circle cx="152" cy="102" r="8" fill="#DCE7EE"/><circle cx="152" cy="102" r="3" fill="#36474F"/></g>
  <path d="M80 44c3-4 6-5 10-5" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
-</svg><div><b style="font-size:17px">2 autos en taller</b><p class="sub" style="font-size:13.5px;margin:4px 0 12px">RTKP45 va en reparación y SXLD21 espera repuestos.</p><a class="btn" href="taller.html">Ver seguimiento</a></div></div></div>
+</svg><div><b style="font-size:17px">2 autos en taller</b><p class="sub" style="font-size:13.5px;margin:4px 0 12px">RTKP-45 va en reparación y SXLD-21 espera repuestos.</p><a class="btn" href="taller.html">Ver seguimiento</a></div></div></div>
   <div class="card pad" style="margin-top:20px"><h3><span class="ic">📅</span>Próximas mantenciones</h3>
-   <div class="kv"><span><b style="color:var(--ink)">HJWR12</b> · Hyundai Tucson</span><span>22 dic · 40.000 km</span></div>
-   <div class="kv"><span><b style="color:var(--ink)">LKPS90</b> · Peugeot Partner</span><span>05 ene · 20.000 km</span></div>
-   <div class="kv"><span><b style="color:var(--ink)">GZTB67</b> · Toyota Hilux</span><span>11 ene · 60.000 km</span></div></div>
+   <div class="kv"><span><b style="color:var(--ink)">HJWR-12</b> · Hyundai Tucson</span><span>22 dic · 40.000 km</span></div>
+   <div class="kv"><span><b style="color:var(--ink)">LKPS-90</b> · Peugeot Partner</span><span>05 ene · 20.000 km</span></div>
+   <div class="kv"><span><b style="color:var(--ink)">GZTB-67</b> · Toyota Hilux</span><span>11 ene · 60.000 km</span></div></div>
   <div class="help" style="margin-top:20px"><b style="font-size:15px">🛟 Asistencia 24/7</b><p>Robo, urgencias y asistencia en ruta.</p><a href="#">800 231 014</a></div>
  </div></div></div></div>
 <footer><div class="wrap" style="display:flex;justify-content:space-between"><span>© 2026 Wift SpA</span><span>Centro de ayuda · Términos y condiciones</span></div></footer>
@@ -173,7 +173,7 @@ document.querySelectorAll('[data-scope]').forEach(sc=>{
  let f='all',q='';const items=[...sc.querySelectorAll('[data-item]')],empty=sc.querySelector('[data-empty]');
  const apply=()=>{let n=0;items.forEach(it=>{const ok=(f==='all'||(' '+it.dataset.st+' ').includes(' '+f+' '))&&(!q||it.dataset.text.toLowerCase().includes(q));it.style.display=ok?'':'none';n+=ok?1:0});if(empty)empty.style.display=n?'none':''};
  sc.querySelectorAll('.chip[data-f]').forEach(c=>c.onclick=()=>{sc.querySelectorAll('.chip[data-f]').forEach(x=>x.classList.remove('on'));c.classList.add('on');f=c.dataset.f;apply()});
- const i=sc.querySelector('input[data-q]');if(i)i.oninput=()=>{q=i.value.trim().toLowerCase().replace(/\s+/g,'');items.forEach(it=>it.dataset.text=it.dataset.text.replace(/\s+/g,''));apply()};
+ const i=sc.querySelector('input[data-q]');if(i)i.oninput=()=>{q=i.value.trim().toLowerCase().replace(/[\s-]+/g,'');items.forEach(it=>it.dataset.text=it.dataset.text.replace(/[\s-]+/g,''));apply()};
 });
 document.querySelectorAll('[data-pick]').forEach(el=>el.onclick=e=>{if(e.target.closest('a,button,input'))return;const g=el.dataset.group;
  document.querySelectorAll('[data-group="'+g+'"]').forEach(x=>x.classList.remove('sel'));el.classList.add('sel');

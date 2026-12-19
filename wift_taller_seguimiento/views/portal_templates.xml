@@ -311,8 +311,8 @@
                                 <option value="">Selecciona la patente…</option>
                                 <t t-foreach="vehicles" t-as="v">
                                     <option t-att-value="v.id"
-                                            t-att-selected="str(v.id) == post.get('vehicle_id') or (preselected_plate and (v.license_plate or '').upper() == preselected_plate)">
-                                        <t t-out="v.license_plate or '-'"/> · <t t-out="v.model_id.display_name"/>
+                                            t-att-selected="str(v.id) == post.get('vehicle_id') or (preselected_plate and (v.license_plate or '').upper().replace('-', '').replace(' ', '') == preselected_plate)">
+                                        <t t-out="v.license_plate_display or '-'"/> · <t t-out="v.model_id.display_name"/>
                                     </option>
                                 </t>
                             </select>
@@ -373,7 +373,7 @@
             <input type="hidden" name="sortby" t-att-value="sortby"/>
             <div class="col-12 col-md-4">
                 <label class="form-label small text-muted mb-1" for="wift_q">Patente o modelo</label>
-                <input type="search" name="q" id="wift_q" class="form-control" t-att-value="filter_q" placeholder="Ej: ABCD12 o Hilux"/>
+                <input type="search" name="q" id="wift_q" class="form-control" t-att-value="filter_q" placeholder="Ej: ABCD-12 o Hilux"/>
             </div>
             <div class="col-6 col-md-3">
                 <label class="form-label small text-muted mb-1" for="wift_taller">Taller</label>
