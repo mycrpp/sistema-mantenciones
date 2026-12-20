@@ -24,8 +24,15 @@ Todas las patentes se muestran con guion antes de los números (`HJWR-12`), en e
 
 ## Navegación entre secciones
 
-- **Flota → En taller:** cada auto en taller abre su seguimiento ya seleccionado (`/my/taller?auto=HJWR-12`). Los autos operativos llevan al formulario de mantención con la patente elegida.
+- **Flota → ficha del auto:** al hacer clic en un auto se abre su ficha (`/my/flota/<id>`, o `/my/flota?patente=HJWR-12`): datos del contrato (número, inicio, término, km contratados, km actuales y disponibles), próxima mantención (fecha y km) y **documentos descargables** de esa patente: contrato firmado, permiso de circulación, padrón, revisión técnica y SOAP, con su fecha de vencimiento. Desde la ficha se puede ir al taller (si el auto está ahí) o pedir una mantención.
+- **Directo a En taller:** `/my/taller?auto=HJWR-12` abre el ingreso en curso de ese auto.
 - **En taller:** la lista "Tus autos en taller" se puede buscar y filtrar; al elegir un auto cambia todo el detalle (estado, pasos, barra de avance, taller y novedades), con animación.
+
+## Contrato y documentos (backend)
+
+En la ficha del vehículo (Flota → Vehículos) hay una pestaña **Contrato y documentos (portal)**: km contratados, próxima mantención (fecha y km) y la lista de documentos (tipo, archivo, vencimiento y el interruptor "Visible para el cliente"). El contrato vigente sale de los contratos estándar de Flota. Los documentos solo se descargan si el auto es de la empresa del cliente.
+
+![](docs/capturas/13-vehiculo.png)
 
 ## Filtros
 

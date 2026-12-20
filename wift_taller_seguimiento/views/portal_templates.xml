@@ -8,6 +8,9 @@
                 <a t-elif="visit" href="/my/taller">Mis autos en taller</a>
                 <t t-else="">Mis autos en taller</t>
             </li>
+            <li t-if="page_name == 'fleet_list'" class="breadcrumb-item active">Flota</li>
+            <li t-if="page_name == 'fleet_vehicle'" class="breadcrumb-item"><a href="/my/flota">Flota</a></li>
+            <li t-if="page_name == 'fleet_vehicle'" class="breadcrumb-item active" t-out="vehicle.license_plate_display"/>
             <li t-if="page_name == 'maintenance_list'" class="breadcrumb-item active">Mantenciones</li>
             <li t-if="page_name == 'workshop_maintenance'" class="breadcrumb-item"><a href="/my/mantenciones">Mantenciones</a></li>
             <li t-if="page_name == 'workshop_maintenance'" class="breadcrumb-item active">Solicitar mantención</li>
@@ -441,6 +444,146 @@
                     </tr>
                 </tbody>
             </t>
+            </div>
+        </t>
+    </template>
+
+    <!-- Flota del cliente -->
+    <template id="portal_my_fleet" name="Mi flota">
+        <t t-call="portal.portal_layout">
+            <div class="o_wift_portal">
+            <t t-call="wift_taller_seguimiento.wift_portal_nav"/>
+            <h1 class="o_wift_title">Tu flota 🚙</h1>
+            <p class="text-muted">Elige un auto para ver su contrato, su próxima mantención y sus documentos.</p>
+            <div t-if="not vehicles" class="alert alert-info">No encontramos vehículos asociados a tu empresa.</div>
+            <div class="row g-3">
+                <div t-foreach="vehicles" t-as="v" class="col-12 col-md-6 col-lg-4">
+                    <a t-attf-href="/my/flota/#{v.id}" class="card o_wift_card h-100 text-decoration-none text-reset">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="o_wift_plate" t-out="v.license_plate_display or '-'"/>
+                                <span t-if="v.current_workshop_visit_id" class="o_wift_pill o_wift_pill_wait"><i/>En taller</span>
+                                <span t-else="" class="o_wift_pill o_wift_pill_ok"><i/>Operativo</span>
+                            </div>
+                            <div class="fw-semibold mt-2" t-out="v.model_id.display_name"/>
+                            <div class="small text-muted mt-1">Ver contrato y documentos →</div>
+                        </div>
+                    </a>
+                </div>
+            </div>
+            </div>
+        </t>
+    </template>
+
+    <!-- Ficha del vehículo: contrato, próxima mantención y documentos -->
+    <template id="portal_my_vehicle" name="Ficha del vehículo">
+        <t t-call="portal.portal_layout">
+            <div class="o_wift_portal">
+            <t t-call="wift_taller_seguimiento.wift_portal_nav"/>
+            <div class="card o_wift_card mb-4">
+                <div class="card-body">
+                    <div class="o_wift_hero d-flex flex-wrap align-items-center gap-4">
+                        <t t-call="wift_taller_seguimiento.wift_car_illustration"/>
+                        <div class="flex-grow-1">
+                            <div class="d-flex flex-wrap align-items-center gap-3">
+                                <span class="o_wift_plate o_wift_plate_lg" t-out="vehicle.license_plate_display or vehicle.display_name"/>
+                                <span t-if="current_visit" class="o_wift_pill o_wift_pill_wait"><i/>En taller</span>
+                                <span t-else="" class="o_wift_pill o_wift_pill_ok"><i/>Operativo</span>
+                            </div>
+                            <div class="fs-4 fw-semibold mt-2" t-out="vehicle.model_id.display_name"/>
+                            <div class="text-muted small">
+                                <t t-if="vehicle.model_year">Año <t t-out="vehicle.model_year"/></t>
+                                <t t-if="vehicle.color"> · <t t-out="vehicle.color"/></t>
+                                <t t-if="vehicle.driver_id"> · Conductor: <t t-out="vehicle.driver_id.name"/></t>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2 mt-3">
+                                <a t-if="current_visit" t-attf-href="/my/taller/#{current_visit.id}" class="btn btn-primary"><i class="fa fa-wrench me-1"/>Ver en el taller</a>
+                                <a t-attf-href="/my/mantenciones/nueva?patente=#{vehicle.license_plate or ''}" class="btn btn-secondary"><i class="fa fa-calendar me-1"/>Solicitar mantención</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row g-4">
+                <div class="col-12 col-lg-7">
+                    <div class="card o_wift_card h-100">
+                        <div class="card-body">
+                            <h5 class="o_wift_h"><span class="o_wift_ic">📄</span> Tu contrato</h5>
+                            <p t-if="not contract and not vehicle.contracted_km" class="text-muted mb-0">Aún no hay un contrato cargado para este auto.</p>
+                            <div t-else="" class="row small g-3">
+                                <div class="col-6 col-md-4" t-if="contract.ins_ref or contract.name">
+                                    <div class="text-muted">N° de contrato</div><b t-out="contract.ins_ref or contract.name"/>
+                                </div>
+                                <div class="col-6 col-md-4" t-if="contract.start_date">
+                                    <div class="text-muted">Inicio</div><b t-field="contract.start_date"/>
+                                </div>
+                                <div class="col-6 col-md-4" t-if="contract.expiration_date">
+                                    <div class="text-muted">Término</div><b t-field="contract.expiration_date"/>
+                                </div>
+                                <div class="col-6 col-md-4" t-if="vehicle.contracted_km">
+                                    <div class="text-muted">Km contratados</div><b t-out="'{:,.0f}'.format(vehicle.contracted_km).replace(',', '.')"/> km
+                                </div>
+                                <div class="col-6 col-md-4">
+                                    <div class="text-muted">Km actuales</div><b t-out="'{:,.0f}'.format(vehicle.odometer or 0).replace(',', '.')"/> km
+                                </div>
+                                <div class="col-6 col-md-4" t-if="vehicle.contracted_km">
+                                    <div class="text-muted">Km disponibles</div><b t-out="'{:,.0f}'.format(vehicle.km_remaining).replace(',', '.')"/> km
+                                </div>
+                                <div class="col-12" t-if="vehicle.contracted_km">
+                                    <t t-set="km_pct" t-value="min(100, int((vehicle.odometer or 0) * 100 / vehicle.contracted_km))"/>
+                                    <div class="progress o_wift_bar" role="progressbar" t-att-aria-valuenow="km_pct" aria-valuemin="0" aria-valuemax="100">
+                                        <div class="progress-bar" t-attf-style="width: #{km_pct}%"/>
+                                    </div>
+                                    <div class="text-muted mt-1">Has usado el <t t-out="km_pct"/> % de los km del contrato.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-lg-5">
+                    <div class="card o_wift_card h-100">
+                        <div class="card-body">
+                            <h5 class="o_wift_h"><span class="o_wift_ic">🛠️</span> Próxima mantención</h5>
+                            <p t-if="not vehicle.next_maintenance_date and not vehicle.next_maintenance_km" class="text-muted mb-0">Te avisaremos cuando se acerque.</p>
+                            <t t-else="">
+                                <div t-if="vehicle.next_maintenance_date" class="fs-5 fw-semibold" t-field="vehicle.next_maintenance_date"/>
+                                <div t-if="vehicle.next_maintenance_km" class="text-muted">
+                                    o a los <t t-out="'{:,.0f}'.format(vehicle.next_maintenance_km).replace(',', '.')"/> km
+                                    <t t-if="vehicle.next_maintenance_km &gt; (vehicle.odometer or 0)">
+                                        (faltan <t t-out="'{:,.0f}'.format(vehicle.next_maintenance_km - (vehicle.odometer or 0)).replace(',', '.')"/> km)
+                                    </t>
+                                </div>
+                            </t>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <div class="card o_wift_card">
+                        <div class="card-body">
+                            <h5 class="o_wift_h"><span class="o_wift_ic">📁</span> Documentos de <t t-out="vehicle.license_plate_display"/></h5>
+                            <p t-if="not documents" class="text-muted mb-0">Aún no hay documentos disponibles.</p>
+                            <t t-else="" t-call="portal.portal_table">
+                                <thead><tr><th>Documento</th><th>Vence</th><th class="text-end"></th></tr></thead>
+                                <tbody>
+                                    <tr t-foreach="documents" t-as="doc">
+                                        <td><b t-out="doc.name"/><div class="small text-muted" t-field="doc.doc_type"/></td>
+                                        <td>
+                                            <span t-if="doc.expiration_date" t-field="doc.expiration_date"/>
+                                            <span t-else="" class="text-muted">-</span>
+                                            <span t-if="doc.is_expired" class="badge text-bg-danger ms-1">Vencido</span>
+                                        </td>
+                                        <td class="text-end">
+                                            <a t-attf-href="/my/flota/#{vehicle.id}/documento/#{doc.id}" class="btn btn-sm btn-light border">
+                                                <i class="fa fa-download me-1"/>Descargar
+                                            </a>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </t>
+                        </div>
+                    </div>
+                </div>
+            </div>
             </div>
         </t>
     </template>

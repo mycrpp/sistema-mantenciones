@@ -5,3 +5,5 @@ access_fleet_workshop_visit_portal,fleet.workshop.visit.portal,model_fleet_works
 access_fleet_workshop_visit_update_user,fleet.workshop.visit.update.user,model_fleet_workshop_visit_update,fleet.fleet_group_user,1,1,1,0
 access_fleet_workshop_visit_update_manager,fleet.workshop.visit.update.manager,model_fleet_workshop_visit_update,fleet.fleet_group_manager,1,1,1,1
 access_fleet_workshop_visit_update_portal,fleet.workshop.visit.update.portal,model_fleet_workshop_visit_update,base.group_portal,1,0,0,0
+access_fleet_vehicle_document_user,fleet.vehicle.document.user,model_fleet_vehicle_document,fleet.fleet_group_user,1,1,1,0
+access_fleet_vehicle_document_manager,fleet.vehicle.document.manager,model_fleet_vehicle_document,fleet.fleet_group_manager,1,1,1,1

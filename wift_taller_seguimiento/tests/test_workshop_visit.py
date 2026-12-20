@@ -200,3 +200,44 @@ class TestWorkshopVisit(HttpCase):
         res = self.url_open("/my/taller?filterby=all&tipo=maintenance&q=ABCD-12")
         self.assertIn('href="/my/taller/%s' % visit.id, res.text)
         self.assertNotIn('href="/my/taller/%s' % self.visit.id, res.text)
+
+    def test_portal_vehicle_contract_and_documents(self):
+        """Ficha del auto desde la flota: contrato, próxima mantención y documentos descargables."""
+        import base64
+        self.vehicle.write({
+            "contracted_km": 120000, "next_maintenance_km": 60000,
+            "next_maintenance_date": "2027-02-15",
+        })
+        self.env["fleet.vehicle.log.contract"].create({
+            "vehicle_id": self.vehicle.id, "ins_ref": "CT-2025-0042",
+            "start_date": "2025-03-01", "expiration_date": "2028-03-01",
+        })
+        soap = self.env["fleet.vehicle.document"].create({
+            "vehicle_id": self.vehicle.id, "doc_type": "soap", "file_name": "soap-ABCD12.pdf",
+            "file": base64.b64encode(b"%PDF-1.4 soap"), "expiration_date": "2027-03-31",
+        })
+        hidden = self.env["fleet.vehicle.document"].create({
+            "vehicle_id": self.vehicle.id, "doc_type": "other", "name": "Informe interno",
+            "file": base64.b64encode(b"secreto"), "visible_on_portal": False,
+        })
+        self.assertEqual(soap.name, "SOAP")
+
+        self.authenticate("cliente1", "cliente1cliente1")
+        res = self.url_open("/my/flota?patente=abcd-12")
+        self.assertIn("/my/flota/%s" % self.vehicle.id, res.url)
+        for text in ("ABCD-12", "CT-2025-0042", "120.000", "60.000", "SOAP", "Ver en el taller"):
+            self.assertIn(text, res.text)
+        self.assertNotIn("Informe interno", res.text)
+        res = self.url_open("/my/flota/%s/documento/%s" % (self.vehicle.id, soap.id))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.content, b"%PDF-1.4 soap")
+        self.assertIn("attachment", res.headers.get("Content-Disposition", ""))
+        res = self.url_open("/my/flota/%s/documento/%s" % (self.vehicle.id, hidden.id))
+        self.assertEqual(res.status_code, 404)
+
+        # Otro cliente no ve la ficha ni descarga documentos
+        self.authenticate("cliente2", "cliente2cliente2")
+        res = self.url_open("/my/flota/%s" % self.vehicle.id)
+        self.assertNotIn("CT-2025-0042", res.text)
+        res = self.url_open("/my/flota/%s/documento/%s" % (self.vehicle.id, soap.id))
+        self.assertEqual(res.status_code, 404)

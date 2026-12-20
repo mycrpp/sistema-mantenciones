@@ -10,6 +10,33 @@
                     <field name="workshop_visit_count" widget="statinfo" string="Taller"/>
                 </button>
             </div>
+            <xpath expr="//notebook" position="inside">
+                <page string="Contrato y documentos (portal)" name="portal_contract">
+                    <group>
+                        <group string="Contrato">
+                            <field name="portal_contract_id" readonly="1"/>
+                            <field name="contracted_km"/>
+                            <field name="km_remaining"/>
+                        </group>
+                        <group string="Próxima mantención">
+                            <field name="next_maintenance_date"/>
+                            <field name="next_maintenance_km"/>
+                        </group>
+                    </group>
+                    <field name="document_ids">
+                        <list editable="bottom">
+                            <field name="doc_type"/>
+                            <field name="name"/>
+                            <field name="file" filename="file_name" widget="binary"/>
+                            <field name="file_name" column_invisible="1"/>
+                            <field name="issue_date" optional="show"/>
+                            <field name="expiration_date"/>
+                            <field name="is_expired" optional="hide"/>
+                            <field name="visible_on_portal" widget="boolean_toggle"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
         </field>
     </record>
 </odoo>

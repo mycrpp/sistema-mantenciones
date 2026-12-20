@@ -315,3 +315,50 @@ class WorkshopTrackingPortal(CustomerPortal):
         })
         values.update(self._wift_portal_nav_values(active="mantenciones"))
         return request.render("wift_taller_seguimiento.portal_workshop_maintenance_request", values)
+
+    # Ficha del vehículo (desde Flota): contrato, próxima mantención y documentos --------
+    def _portal_vehicle(self, vehicle_id):
+        partner = request.env.user.partner_id.commercial_partner_id
+        return request.env["fleet.vehicle"].sudo().search(
+            [("id", "=", vehicle_id), ("driver_id", "child_of", partner.id)], limit=1)
+
+    @http.route(["/my/flota"], type="http", auth="user", website=True)
+    def portal_my_fleet(self, patente=None, **kw):
+        vehicles = self._maintenance_vehicles()
+        if patente:
+            clean = normalize_plate(patente)
+            match = vehicles.filtered(lambda v: normalize_plate(v.license_plate) == clean)[:1]
+            if match:
+                return request.redirect("/my/flota/%s" % match.id)
+        values = self._prepare_portal_layout_values()
+        values.update({"vehicles": vehicles, "page_name": "fleet_list"})
+        values.update(self._wift_portal_nav_values(active="flota"))
+        return request.render("wift_taller_seguimiento.portal_my_fleet", values)
+
+    @http.route(["/my/flota/<int:vehicle_id>"], type="http", auth="user", website=True)
+    def portal_my_vehicle(self, vehicle_id, **kw):
+        vehicle = self._portal_vehicle(vehicle_id)
+        if not vehicle:
+            return request.redirect("/my/flota")
+        values = self._prepare_portal_layout_values()
+        values.update({
+            "vehicle": vehicle,
+            "contract": vehicle.portal_contract_id,
+            "documents": vehicle.document_ids.filtered("visible_on_portal"),
+            "current_visit": vehicle.current_workshop_visit_id,
+            "page_name": "fleet_vehicle",
+        })
+        values.update(self._wift_portal_nav_values(active="flota"))
+        return request.render("wift_taller_seguimiento.portal_my_vehicle", values)
+
+    @http.route(["/my/flota/<int:vehicle_id>/documento/<int:document_id>"],
+                type="http", auth="user", website=True)
+    def portal_vehicle_document(self, vehicle_id, document_id, **kw):
+        vehicle = self._portal_vehicle(vehicle_id)
+        document = vehicle.document_ids.filtered(
+            lambda d: d.id == document_id and d.visible_on_portal) if vehicle else None
+        if not document:
+            return request.not_found()
+        filename = document.file_name or "%s - %s" % (document.name, vehicle.license_plate_display)
+        stream = request.env["ir.binary"]._get_stream_from(document, "file", filename=filename)
+        return stream.get_response(as_attachment=True)
