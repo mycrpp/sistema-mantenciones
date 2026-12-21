@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_workshop_whatsapp" model="ir.ui.view">
+        <field name="name">res.config.settings.workshop.whatsapp</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app string="Taller" name="wift_taller_whatsapp">
+                    <block title="Avisos por WhatsApp">
+                        <setting string="Plantilla de novedades del taller"
+                                 help="Se usa para avisar al cliente cada novedad visible del taller.">
+                            <field name="workshop_whatsapp_template_id" options="{'no_create': True}"/>
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+</odoo>

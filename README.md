@@ -34,6 +34,28 @@ En la ficha del vehículo (Flota → Vehículos) hay una pestaña **Contrato y d
 
 ![](docs/capturas/13-vehiculo.png)
 
+## Avisos al cliente: correo y WhatsApp
+
+**De dónde sale la información:** de la pestaña **Actualizaciones** de cada ingreso a taller (Flota → Taller → Ingresos a taller). Cada novedad es una fila (fecha, título, detalle, fotos, "Visible para el cliente"). Los cambios de etapa crean su fila solos. Lo mismo que se ve en el portal es lo que se avisa: una sola fuente.
+
+**Qué dispara el aviso:** cada fila visible para el cliente, incluidos los cambios de etapa. Las notas internas (no visibles) no avisan. La columna **Avisado por** muestra si salió por correo, WhatsApp o ambos.
+
+**A quién y por dónde:** en la ficha de la empresa cliente (pestaña Ventas y compras):
+- **Avisos del taller por:** Correo, WhatsApp, Correo y WhatsApp, o No avisar.
+- **Contactos que reciben los avisos:** si se deja vacío, se avisa a la empresa y al conductor del vehículo.
+
+**Correo:** sale con un diseño propio (patente, estado, barra de avance, taller y botón "Ver el seguimiento"). El cliente puede responder y la respuesta queda en el ingreso.
+
+**WhatsApp (Odoo Enterprise / Odoo.sh):** módulo `wift_taller_whatsapp`, que se instala solo cuando están el módulo WhatsApp de Odoo y este módulo.
+1. Instalar la app **WhatsApp** de Odoo y conectar la cuenta de WhatsApp Business de Meta (WhatsApp → Configuración → Cuentas).
+2. Crear una plantilla en WhatsApp → Plantillas, sobre el modelo **Actualización de ingreso a taller**, con campo de teléfono **Teléfono WhatsApp** y variables como **Patente**, **Título**, **Detalle**, **Taller** y **Link de seguimiento**. Enviarla a Meta y esperar la aprobación.
+3. En Ajustes → Taller, elegir esa plantilla en **Plantilla de novedades del taller**.
+4. En la ficha del cliente, elegir WhatsApp o Correo y WhatsApp. Los contactos necesitan teléfono.
+
+Si WhatsApp falla (sin plantilla, número inválido), el correo igual sale y el error queda en el registro del servidor.
+
+> El conector de WhatsApp no se pudo probar aquí porque el módulo WhatsApp es de Odoo Enterprise. Pruébalo primero en una rama de staging de Odoo.sh.
+
 ## Filtros
 
 - **Mantenciones:** estado (Agendadas, En curso, Terminadas, Canceladas, Todas), taller, búsqueda por patente o modelo y orden.

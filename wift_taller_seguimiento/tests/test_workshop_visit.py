@@ -241,3 +241,48 @@ class TestWorkshopVisit(HttpCase):
         self.assertNotIn("CT-2025-0042", res.text)
         res = self.url_open("/my/flota/%s/documento/%s" % (self.vehicle.id, soap.id))
         self.assertEqual(res.status_code, 404)
+
+    def test_customer_notifications(self):
+        """Cada novedad visible (incluidos los cambios de estado) avisa al cliente por el canal elegido."""
+        Update = self.env["fleet.workshop.visit.update"]
+        Notification = self.env["mail.notification"]
+        self.customer.email = "flota@clienteuno.cl"
+        contact = self.env["res.partner"].create({
+            "name": "Jefa de Flota", "email": "jefa@clienteuno.cl", "parent_id": self.customer.id,
+            "phone": "+56 9 1234 5678"})
+
+        def notified(update):
+            msg = self.visit.message_ids.filtered(lambda m: m.subject and update.title in m.subject)[:1]
+            return Notification.search([("mail_message_id", "=", msg.id),
+                                        ("notification_type", "=", "email")]).res_partner_id
+
+        # Por defecto: correo a la empresa cliente, también en cambios de estado
+        self.visit.action_diagnosis()
+        state_update = self.visit.update_ids.filtered(lambda u: u.is_state_change and u.state == "diagnosis")
+        self.assertEqual(state_update.title, "En diagnóstico")
+        self.assertEqual(state_update.notified_channels, "Correo")
+        self.assertIn(self.customer, notified(state_update))
+        msg = self.visit.message_ids.filtered(lambda m: m.subject and "En diagnóstico" in m.subject)
+        self.assertIn("ABCD-12", msg.subject)
+        self.assertIn("Ver el seguimiento", msg.body)
+
+        # Notas internas: no se avisa
+        internal = Update.create({"visit_id": self.visit.id, "title": "Nota interna", "visible_on_portal": False})
+        self.assertFalse(internal.notified_channels)
+        self.assertFalse(notified(internal))
+
+        # Contactos elegidos por el cliente
+        self.customer.workshop_notify_partner_ids = contact
+        up = Update.create({"visit_id": self.visit.id, "title": "Pastillas cambiadas", "description": "Listo."})
+        self.assertEqual(notified(up), contact)
+
+        # WhatsApp sin conector instalado: sigue llegando el correo
+        self.customer.workshop_notify_channel = "both"
+        up = Update.create({"visit_id": self.visit.id, "title": "Lavado incluido"})
+        self.assertEqual(up.notified_channels, "Correo")
+
+        # Sin avisos
+        self.customer.workshop_notify_channel = "none"
+        up = Update.create({"visit_id": self.visit.id, "title": "Sin aviso"})
+        self.assertFalse(up.notified_channels)
+        self.assertFalse(notified(up))

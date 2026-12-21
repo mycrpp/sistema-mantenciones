@@ -59,6 +59,7 @@
                                     <field name="state" optional="show"/>
                                     <field name="attachment_ids" widget="many2many_binary"/>
                                     <field name="visible_on_portal" widget="boolean_toggle"/>
+                                    <field name="notified_channels" optional="show"/>
                                     <field name="is_state_change" optional="hide"/>
                                     <field name="author_id" optional="hide"/>
                                 </list>

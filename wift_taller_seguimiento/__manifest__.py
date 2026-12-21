@@ -16,6 +16,7 @@
         "views/fleet_workshop_visit_views.xml",
         "views/fleet_vehicle_views.xml",
         "views/portal_templates.xml",
+        "views/mail_templates.xml",
     ],
     "assets": {
         "web.assets_frontend": [

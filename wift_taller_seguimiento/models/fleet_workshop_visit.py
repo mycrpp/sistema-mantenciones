@@ -176,8 +176,67 @@ class FleetWorkshopVisit(models.Model):
         return res
 
     def _subscribe_customer(self):
+        # El cliente sigue el ingreso para recibir las respuestas a sus mensajes. Las novedades
+        # del taller le llegan por _notify_customer_update según el canal que eligió.
+        comment = self.env.ref("mail.mt_comment")
         for visit in self.filtered("partner_id"):
-            visit.message_subscribe(partner_ids=visit.partner_id.ids)
+            visit.message_subscribe(partner_ids=visit.partner_id.ids, subtype_ids=comment.ids)
+
+    # Avisos al cliente ----------------------------------------------------------
+    def _get_customer_notify_settings(self):
+        """(canal, contactos) según la ficha del cliente."""
+        self.ensure_one()
+        customer = self.partner_id.commercial_partner_id
+        channel = customer.workshop_notify_channel or "email"
+        partners = customer.workshop_notify_partner_ids
+        if not partners:
+            partners = self.partner_id | self.vehicle_id.driver_id
+        return channel, partners
+
+    def _notify_customer_update(self, update):
+        """Envía una novedad del taller al cliente por correo, WhatsApp o ambos."""
+        self.ensure_one()
+        channel, partners = self._get_customer_notify_settings()
+        sent = []
+        if channel in ("email", "both"):
+            email_partners = partners.filtered("email")
+            if email_partners:
+                self._send_update_email(update, email_partners)
+                sent.append("Correo")
+        if channel in ("whatsapp", "both"):
+            wa_partners = partners.filtered("phone")
+            if wa_partners and self._send_update_whatsapp(update, wa_partners):
+                sent.append("WhatsApp")
+        update.sudo().notified_channels = ", ".join(sent) or False
+        return sent
+
+    def _update_email_subject(self, update):
+        plate = self.license_plate or self.vehicle_id.display_name
+        if update.is_state_change:
+            return _("%(plate)s: %(state)s", plate=plate, state=update.title)
+        return _("%(plate)s: %(title)s", plate=plate, title=update.title)
+
+    def _send_update_email(self, update, partners):
+        body = self.env["ir.qweb"]._render(
+            "wift_taller_seguimiento.workshop_update_email", {
+                "visit": self.sudo(),
+                "update": update.sudo(),
+                "portal_url": self.get_base_url() + self.get_portal_url(),
+            })
+        self.message_post(
+            body=body,
+            subject=self._update_email_subject(update),
+            partner_ids=partners.ids,
+            message_type="comment",
+            subtype_xmlid="wift_taller_seguimiento.mt_workshop_update",
+            attachment_ids=update.attachment_ids.ids,
+            email_layout_xmlid="mail.mail_notification_light",
+        )
+
+    def _send_update_whatsapp(self, update, partners):
+        """Punto de conexión para WhatsApp. Lo implementa el módulo del canal elegido
+        (WhatsApp de Odoo Enterprise o un proveedor). Devuelve True si se envió."""
+        return False
 
     def _add_state_update(self):
         """Registra automáticamente una actualización visible cuando cambia el estado."""

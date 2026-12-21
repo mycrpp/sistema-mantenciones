@@ -24,6 +24,7 @@ class FleetWorkshopVisitUpdate(models.Model):
     attachment_ids = fields.Many2many(
         "ir.attachment", string="Fotos / adjuntos",
         help="Fotos del vehículo o documentos que el cliente podrá ver en el portal.")
+    notified_channels = fields.Char(string="Avisado por", readonly=True, copy=False)
     author_id = fields.Many2one(
         "res.users", string="Autor", default=lambda self: self.env.user, readonly=True)
 
@@ -32,14 +33,8 @@ class FleetWorkshopVisitUpdate(models.Model):
         updates = super().create(vals_list)
         # Las fotos deben ser accesibles por el cliente desde el portal.
         updates.attachment_ids.sudo().generate_access_token()
-        for update in updates.filtered(
-                lambda u: u.visible_on_portal and not u.is_state_change):
-            update.visit_id.message_post(
-                body=update.description or update.title,
-                subject=update.title,
-                subtype_xmlid="wift_taller_seguimiento.mt_workshop_update",
-                attachment_ids=update.attachment_ids.ids,
-            )
+        for update in updates.filtered("visible_on_portal"):
+            update.visit_id._notify_customer_update(update)
         return updates
 
     def write(self, vals):
