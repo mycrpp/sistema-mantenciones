@@ -376,3 +376,54 @@ class TestWorkshopVisit(HttpCase):
         # Confirmar dos veces no duplica
         visit.action_confirm_maintenance()
         self.assertEqual(len(visit.update_ids.filtered(lambda u: u.state == "scheduled")), 1)
+
+    def test_gps_km_maintenance_alert(self):
+        env = self.env
+        km_field = env["ir.model.fields"].create({
+            "name": "x_km_gps", "field_description": "Km GPS", "ttype": "integer",
+            "model_id": env.ref("project.model_project_task").id, "state": "manual",
+        })
+        project = env["project.project"].create({"name": "GPS patentes"})
+        company = env.company
+        company.write({
+            "workshop_gps_project_id": project.id,
+            "workshop_gps_km_field_id": km_field.id,
+            "workshop_maintenance_alert_km": 2000,
+        })
+        self.customer.email = "flota@cliente1.cl"
+        manager = new_test_user(env, login="encargado_flota", groups="fleet.fleet_group_manager")
+        self.vehicle.write({"next_maintenance_km": 50000, "manager_id": manager.id})
+        task = env["project.task"].create({"name": "ABCD-12 Hilux", "project_id": project.id, "x_km_gps": 40000})
+        # Lejos de la mantención: no hay aviso
+        env["fleet.vehicle"]._cron_maintenance_km_alert()
+        self.assertEqual(self.vehicle.gps_odometer, 40000)
+        self.assertEqual(self.vehicle.gps_task_id, task)
+        self.assertEqual(self.vehicle.km_to_maintenance, 10000)
+        self.assertFalse(self.vehicle.maintenance_alert_km_sent)
+
+        # El GPS actualiza la tarea: faltan 1.500 km -> aviso inmediato al cliente y al encargado
+        task.x_km_gps = 48500
+        self.assertEqual(self.vehicle.gps_odometer, 48500)
+        self.assertEqual(self.vehicle.maintenance_alert_km_sent, 50000)
+        alert = self.vehicle.message_ids.filtered(lambda m: "se acerca tu mantención" in (m.subject or ""))
+        self.assertEqual(len(alert), 1)
+        self.assertIn(self.customer, alert.partner_ids)
+        self.assertIn("/my/mantenciones/nueva?patente=ABCD-12", str(alert.body))
+        activity = self.vehicle.activity_ids.filtered(lambda a: a.user_id == manager)
+        self.assertEqual(len(activity), 1)
+        self.assertIn("1.500", activity.summary)
+
+        # No se repite para el mismo km de mantención
+        task.x_km_gps = 48900
+        env["fleet.vehicle"]._cron_maintenance_km_alert()
+        alerts = self.vehicle.message_ids.filtered(lambda m: "se acerca tu mantención" in (m.subject or ""))
+        self.assertEqual(len(alerts), 1)
+
+        # Nueva meta de mantención: vuelve a avisar, salvo que ya haya una mantención pedida
+        self.vehicle.next_maintenance_km = 60000
+        env["fleet.workshop.visit"].create({
+            "vehicle_id": self.vehicle.id, "workshop_id": self.workshop.id,
+            "request_type": "maintenance", "state": "requested",
+        })
+        task.x_km_gps = 58500
+        self.assertEqual(self.vehicle.maintenance_alert_km_sent, 50000)

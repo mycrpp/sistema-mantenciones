@@ -12,6 +12,7 @@
         "security/ir.model.access.csv",
         "data/ir_sequence_data.xml",
         "data/mail_message_subtype_data.xml",
+        "data/ir_cron_data.xml",
         "views/res_partner_views.xml",
         "views/fleet_workshop_visit_views.xml",
         "views/fleet_vehicle_views.xml",

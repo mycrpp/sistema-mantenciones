@@ -95,3 +95,23 @@ En el backend: Flota → Taller → Ingresos a taller → filtro **Mantenciones 
 5 pruebas automáticas (incluye la solicitud desde el portal, los avisos y que un cliente no pueda pedir mantención para un vehículo ajeno). Se ejecutan en GitHub Actions en cada cambio:
 
     odoo-bin -d <db> -i wift_taller_seguimiento --test-tags /wift_taller_seguimiento --stop-after-init
+
+## Aviso de mantención por kilometraje del GPS
+
+Cuando el GPS indica que a una patente le quedan **2.000 km o menos** para su próxima mantención:
+
+1. Se envía un aviso al cliente (correo, WhatsApp o ambos, según su ficha) con el botón **Agendar mantención**, que abre el formulario del portal con la patente ya elegida.
+2. Se crea una actividad "Agendar mantención: faltan X km" para el responsable del vehículo.
+3. Queda registro en el chatter del vehículo. El aviso se manda una sola vez por cada km de mantención y no se manda si ya hay una mantención solicitada o en curso.
+
+**De dónde sale el km:** de la tarea de cada patente en el proyecto del GPS. Se revisa cada vez que cambia el km en la tarea, y además una vez por hora (acción planificada "Taller: aviso de mantención por km del GPS").
+
+**Configuración** (Ajustes → Taller → Aviso de mantención por km):
+
+- Proyecto GPS por patente.
+- Campo de la tarea con el km actual (obligatorio).
+- Campo de la tarea con el km de la mantención (opcional; si no, se usa "Próxima mantención (km)" del vehículo).
+- Campo de la tarea con la patente (opcional; si no, se busca la patente en el título de la tarea, con o sin guion).
+- Km de anticipación (2.000 por defecto).
+
+Para WhatsApp, crea en Odoo una plantilla sobre el modelo **Vehículo**, aprobada por Meta, y elígela en Ajustes → Taller → Plantilla de aviso de mantención por km.

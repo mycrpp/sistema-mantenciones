@@ -21,6 +21,13 @@
                         <group string="Próxima mantención">
                             <field name="next_maintenance_date"/>
                             <field name="next_maintenance_km"/>
+                            <field name="gps_odometer"/>
+                            <field name="gps_odometer_date"/>
+                            <field name="km_to_maintenance" decoration-danger="km_to_maintenance &lt;= 2000"/>
+                            <field name="gps_task_id"/>
+                            <field name="maintenance_alert_date" invisible="not maintenance_alert_date"/>
+                            <button name="action_check_maintenance_km" type="object" string="Revisar km del GPS ahora"
+                                    class="btn-link ps-0" colspan="2" icon="fa-refresh"/>
                         </group>
                     </group>
                     <field name="document_ids">

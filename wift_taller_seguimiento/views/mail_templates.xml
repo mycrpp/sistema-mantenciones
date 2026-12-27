@@ -32,4 +32,24 @@
             <p style="color: #6b7378; font-size: 12px; margin: 0;">Ref. <t t-out="visit.name"/>. Puedes responder este correo si tienes dudas.</p>
         </div>
     </template>
+
+    <!-- Aviso al cliente cuando el GPS indica que se acerca la mantención -->
+    <template id="maintenance_km_alert_email" name="Correo: se acerca la mantención">
+        <div style="font-family: Arial, Helvetica, sans-serif; color: #292B2C; font-size: 14px; line-height: 1.5;">
+            <p style="margin: 0 0 12px 0;">Hola <t t-out="customer.name"/>,</p>
+            <p style="margin: 0 0 16px 0;">Según el GPS, a tu auto le quedan <b><t t-out="fmt_km(remaining)"/> km</b> para su próxima mantención. Agéndala con tiempo para coordinar el taller.</p>
+            <table cellpadding="0" cellspacing="0" style="width: 100%; max-width: 560px; background: #F4F7FA; border-radius: 12px;">
+                <tr><td style="padding: 18px 20px;">
+                    <span style="display: inline-block; border: 2px solid #36474F; border-radius: 6px; padding: 2px 10px; font-weight: bold; letter-spacing: 2px; background: #FFFDF5;" t-out="vehicle.license_plate_display or '-'"/>
+                    <span style="color: #6b7378; margin-left: 8px;" t-out="vehicle.model_id.display_name"/>
+                    <div style="margin-top: 12px;">Km actual (GPS): <b><t t-out="fmt_km(vehicle.gps_odometer)"/> km</b></div>
+                    <div>Mantención a los: <b><t t-out="fmt_km(vehicle.next_maintenance_km)"/> km</b></div>
+                </td></tr>
+            </table>
+            <p style="margin: 20px 0;">
+                <a t-att-href="request_url" style="background: #4F7181; color: #ffffff; padding: 10px 22px; border-radius: 99px; text-decoration: none; font-weight: bold;">Agendar mantención</a>
+            </p>
+            <p style="color: #6b7378; font-size: 12px; margin: 0;">Puedes responder este correo si tienes dudas.</p>
+        </div>
+    </template>
 </odoo>

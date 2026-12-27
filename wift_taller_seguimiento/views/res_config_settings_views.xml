@@ -13,6 +13,27 @@
                             <field name="workshop_transfer_project_id" options="{'no_create': True}"/>
                         </setting>
                     </block>
+                    <block title="Aviso de mantención por km (GPS)" name="workshop_gps_alert">
+                        <setting string="Proyecto GPS por patente"
+                                 help="Proyecto con una tarea por patente donde el GPS guarda el kilometraje.">
+                            <field name="workshop_gps_project_id" options="{'no_create': True}"/>
+                        </setting>
+                        <setting string="Campos de la tarea"
+                                 help="Km actual (obligatorio), km de la mantención (si no, se usa el de la ficha del vehículo) y patente (si no, se busca en el título).">
+                            <div class="content-group">
+                                <div class="row mt8"><label for="workshop_gps_km_field_id" string="Km actual" class="col-lg-4 o_light_label"/>
+                                    <field name="workshop_gps_km_field_id" options="{'no_create': True}"/></div>
+                                <div class="row"><label for="workshop_gps_next_km_field_id" string="Km mantención" class="col-lg-4 o_light_label"/>
+                                    <field name="workshop_gps_next_km_field_id" options="{'no_create': True}"/></div>
+                                <div class="row"><label for="workshop_gps_plate_field_id" string="Patente" class="col-lg-4 o_light_label"/>
+                                    <field name="workshop_gps_plate_field_id" options="{'no_create': True}"/></div>
+                            </div>
+                        </setting>
+                        <setting string="Avisar cuando falten"
+                                 help="Km que faltan para la mantención al momento de avisar al cliente y al encargado.">
+                            <field name="workshop_maintenance_alert_km"/> km
+                        </setting>
+                    </block>
                 </app>
             </xpath>
         </field>
