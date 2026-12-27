@@ -34,6 +34,22 @@ En la ficha del vehículo (Flota → Vehículos) hay una pestaña **Contrato y d
 
 ![](docs/capturas/13-vehiculo.png)
 
+## Flujo de la solicitud: Solicitado → Confirmado
+
+1. El cliente llena el formulario: vehículo, taller, **región** (y ciudad si es la Región Metropolitana), **fecha en calendario desde 2 semanas** (para coordinar), kilometraje, motivo y fotos.
+2. **Traslado:** si el cliente es **Estándar, Premium o VIP** y está en **Santiago**, el formulario pide **dirección de retiro** y **dirección de devolución** (con la opción "misma dirección"). Si es **Operativo** o está en otra región o ciudad, no se piden direcciones: el cliente lleva el vehículo al taller.
+3. Se crea el ingreso en estado **Solicitado** y se avisa al cliente ("Solicitado"), al taller y al encargado.
+4. Si hay traslado, se crea una **tarea en el proyecto de traslados** (Ajustes → Taller; si no se elige, se usa o se crea el proyecto "Traslados") con patente, direcciones, taller y fecha.
+5. El encargado **confirma**: con el botón "Confirmar mantención" del ingreso o, con Helpdesk, desde el ticket. El estado pasa a **Confirmado** y el cliente recibe el aviso.
+
+**Tipo de cliente:** campo "Tipo de cliente" en la ficha de la empresa (Operativo, Estándar, Premium, VIP).
+
+### Confirmación desde Helpdesk (Enterprise)
+
+Módulo `wift_helpdesk_taller` (se instala solo si está Helpdesk). En Ajustes → Taller se eligen el **equipo**, el **tipo de ticket** y la **etapa que confirma la mantención**. Cada solicitud del portal crea un ticket en ese equipo con todos los datos. Se confirma con el botón **Confirmar mantención** del ticket o moviendo el ticket a esa etapa; en ambos casos el cliente recibe "Confirmado". Si se confirma desde el ingreso, el ticket también se mueve a esa etapa.
+
+> Helpdesk es de Odoo Enterprise: el módulo se probó con una versión simulada de Helpdesk. Pruébalo en una rama de staging de Odoo.sh antes de producción.
+
 ## Avisos al cliente: correo y WhatsApp
 
 **De dónde sale la información:** de la pestaña **Actualizaciones** de cada ingreso a taller (Flota → Taller → Ingresos a taller). Cada novedad es una fila (fecha, título, detalle, fotos, "Visible para el cliente"). Los cambios de etapa crean su fila solos. Lo mismo que se ve en el portal es lo que se avisa: una sola fuente.

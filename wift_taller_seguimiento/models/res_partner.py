@@ -25,3 +25,9 @@ class ResPartner(models.Model):
         "res.partner", "res_partner_workshop_notify_rel", "partner_id", "contact_id",
         string="Contactos que reciben los avisos",
         help="Si se deja vacío, se avisa a la empresa y al conductor del vehículo.")
+
+    fleet_customer_tier = fields.Selection(
+        [("operativo", "Operativo"), ("estandar", "Estándar"), ("premium", "Premium"), ("vip", "VIP")],
+        string="Tipo de cliente",
+        help="Estándar, Premium y VIP tienen retiro y devolución del vehículo en Santiago. "
+             "Operativo lleva el vehículo al taller.")

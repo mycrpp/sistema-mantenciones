@@ -141,7 +141,8 @@ class TestWorkshopVisit(HttpCase):
             "csrf_token": http.Request.csrf_token(self),
             "vehicle_id": str(self.vehicle.id),
             "workshop_id": str(self.workshop.id),
-            "date_in": "2027-01-10T09:30",
+            "date_in": str(Visit._min_request_date()),
+            "region_id": str(self.env.ref("base.state_cl_05").id),
             "odometer": "45000",
             "reason": "Mantención de los 45.000 km",
         }, files={"attachments": ("tablero.jpg", b"\xff\xd8\xff fake", "image/jpeg")})
@@ -150,7 +151,10 @@ class TestWorkshopVisit(HttpCase):
         self.assertEqual(len(visit), 1)
         self.assertIn("/my/taller/%s" % visit.id, res.url)
         self.assertIn("Recibimos tu solicitud", res.text)
-        self.assertEqual(visit.state, "scheduled")
+        self.assertEqual(visit.state, "requested")
+        self.assertIn("Solicitud recibida", res.text)
+        self.assertFalse(visit.needs_transfer)
+        self.assertFalse(visit.transfer_task_id)
         self.assertEqual(visit.request_type, "maintenance")
         self.assertTrue(visit.is_portal_request)
         self.assertEqual(visit.partner_id, self.customer)
@@ -185,7 +189,7 @@ class TestWorkshopVisit(HttpCase):
         self.assertIn("Mantención de los 45.000 km", res.text)
         self.assertNotIn("Ruido en frenos", res.text)  # la reparación sigue solo en En taller
         self.assertIn("Mantención de los 45.000 km",
-                      self.url_open("/my/mantenciones?filterby=pending&q=abcd").text)
+                      self.url_open("/my/mantenciones?filterby=requested&q=abcd").text)
         self.assertNotIn("Mantención de los 45.000 km",
                          self.url_open("/my/mantenciones?filterby=done").text)
         self.assertNotIn("Mantención de los 45.000 km",
@@ -286,3 +290,89 @@ class TestWorkshopVisit(HttpCase):
         up = Update.create({"visit_id": self.visit.id, "title": "Sin aviso"})
         self.assertFalse(up.notified_channels)
         self.assertFalse(notified(up))
+
+    def _post_request(self, **extra):
+        data = {
+            "csrf_token": http.Request.csrf_token(self),
+            "vehicle_id": str(self.vehicle.id),
+            "workshop_id": str(self.workshop.id),
+            "date_in": str(self.env["fleet.workshop.visit"]._min_request_date()),
+            "region_id": str(self.env.ref("base.state_cl_13").id),
+            "city": "Santiago",
+            "reason": "Mantención 60.000 km",
+        }
+        data.update(extra)
+        return self.url_open("/my/mantenciones/nueva", data=data)
+
+    def test_request_date_and_transfer_rules(self):
+        """Fecha desde 2 semanas; traslado solo para Estándar/Premium/VIP en Santiago."""
+        Visit = self.env["fleet.workshop.visit"]
+        Task = self.env["project.task"]
+        self.authenticate("cliente1", "cliente1cliente1")
+
+        # Fecha antes de dos semanas: rechazada
+        from datetime import timedelta
+        too_soon = Visit._min_request_date() - timedelta(days=1)
+        res = self._post_request(date_in=str(too_soon), reason="Muy pronto")
+        self.assertIn("para alcanzar a coordinar", res.text)
+        self.assertFalse(Visit.search([("reason", "=", "Muy pronto")]))
+        res = self.url_open("/my/mantenciones/nueva")
+        self.assertIn('min="%s"' % Visit._min_request_date(), res.text)
+
+        # Operativo en Santiago: sin traslado ni direcciones
+        self.customer.fleet_customer_tier = "operativo"
+        self._post_request(reason="Operativo RM")
+        visit = Visit.search([("reason", "=", "Operativo RM")])
+        self.assertFalse(visit.needs_transfer)
+        self.assertFalse(visit.transfer_task_id)
+
+        # Estándar en otra región: sin traslado
+        self.customer.fleet_customer_tier = "estandar"
+        self._post_request(reason="Estandar region", region_id=str(self.env.ref("base.state_cl_08").id))
+        self.assertFalse(Visit.search([("reason", "=", "Estandar region")]).needs_transfer)
+
+        # Estándar en Santiago: pide direcciones (obligatorias)
+        res = self._post_request(reason="Sin direcciones")
+        self.assertIn("Indica dónde retiramos el vehículo", res.text)
+        self.assertFalse(Visit.search([("reason", "=", "Sin direcciones")]))
+
+        # VIP en Santiago con direcciones: traslado y tarea en el proyecto Traslados
+        self.customer.fleet_customer_tier = "vip"
+        self._post_request(reason="VIP traslado", pickup_address="Av. Apoquindo 3000, Las Condes",
+                           same_return="1")
+        visit = Visit.search([("reason", "=", "VIP traslado")])
+        self.assertTrue(visit.needs_transfer)
+        self.assertEqual(visit.return_address, "Av. Apoquindo 3000, Las Condes")
+        task = visit.transfer_task_id
+        self.assertTrue(task)
+        self.assertEqual(task.project_id.name, "Traslados")
+        self.assertIn("ABCD-12", task.name)
+        self.assertIn("Apoquindo", task.description)
+        self.assertEqual(Task.search_count([("project_id", "=", task.project_id.id)]), 1)
+
+        # Proyecto elegido en Ajustes
+        project = self.env["project.project"].create({"name": "Logística de traslados"})
+        self.env.company.workshop_transfer_project_id = project
+        self._post_request(reason="VIP proyecto", pickup_address="Calle 1", return_address="Calle 2")
+        self.assertEqual(Visit.search([("reason", "=", "VIP proyecto")]).transfer_task_id.project_id, project)
+
+    def test_confirm_maintenance_notifies_customer(self):
+        """Solicitado -> Confirmado avisa al cliente."""
+        self.customer.email = "flota@clienteuno.cl"
+        visit = self.env["fleet.workshop.visit"].create({
+            "vehicle_id": self.vehicle.id, "workshop_id": self.workshop.id,
+            "state": "requested", "request_type": "maintenance",
+        })
+        requested = visit.update_ids.filtered(lambda u: u.state == "requested")
+        self.assertEqual(requested.title, "Solicitado")
+        self.assertEqual(requested.notified_channels, "Correo")
+        visit.action_confirm_maintenance()
+        self.assertEqual(visit.state, "scheduled")
+        confirmed = visit.update_ids.filtered(lambda u: u.state == "scheduled")
+        self.assertEqual(confirmed.title, "Confirmado")
+        self.assertEqual(confirmed.notified_channels, "Correo")
+        msg = visit.message_ids.filtered(lambda m: m.subject and "Confirmado" in m.subject)
+        self.assertTrue(msg)
+        # Confirmar dos veces no duplica
+        visit.action_confirm_maintenance()
+        self.assertEqual(len(visit.update_ids.filtered(lambda u: u.state == "scheduled")), 1)

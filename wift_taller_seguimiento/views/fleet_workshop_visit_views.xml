@@ -6,6 +6,7 @@
         <field name="arch" type="xml">
             <form string="Ingreso a taller">
                 <header>
+                    <button name="action_confirm_maintenance" string="Confirmar mantención" type="object" invisible="state != 'requested'" class="btn-primary"/>
                     <button name="action_diagnosis" string="Diagnóstico" type="object" invisible="state not in ('scheduled', 'received')" class="btn-primary"/>
                     <button name="action_waiting_approval" string="Esperar aprobación" type="object" invisible="state != 'diagnosis'"/>
                     <button name="action_waiting_parts" string="Esperar repuestos" type="object" invisible="state not in ('diagnosis', 'waiting_approval', 'in_repair')"/>
@@ -13,10 +14,10 @@
                     <button name="action_quality_check" string="Control de calidad" type="object" invisible="state != 'in_repair'" class="btn-primary"/>
                     <button name="action_ready" string="Listo para retiro" type="object" invisible="state not in ('in_repair', 'quality_check')" class="btn-primary"/>
                     <button name="action_delivered" string="Entregado" type="object" invisible="state != 'ready'" class="btn-primary"/>
-                    <button name="action_received" string="Marcar recibido" type="object" invisible="state not in ('scheduled', 'cancelled')"/>
+                    <button name="action_received" string="Marcar recibido" type="object" invisible="state not in ('requested', 'scheduled', 'cancelled')"/>
                     <button name="action_cancel" string="Cancelar" type="object" invisible="state in ('delivered', 'cancelled')"/>
                     <button name="action_preview_visit" string="Vista del cliente" type="object" class="btn-secondary"/>
-                    <field name="state" widget="statusbar" statusbar_visible="received,diagnosis,in_repair,quality_check,ready,delivered"/>
+                    <field name="state" widget="statusbar" statusbar_visible="requested,scheduled,received,diagnosis,in_repair,quality_check,ready,delivered"/>
                 </header>
                 <sheet>
                     <div class="oe_title">
@@ -43,6 +44,14 @@
                             <field name="date_in"/>
                             <field name="date_estimated"/>
                             <field name="date_out" invisible="state != 'delivered'"/>
+                        </group>
+                        <group string="Lugar y traslado" invisible="not service_state_id and not needs_transfer">
+                            <field name="service_state_id"/>
+                            <field name="service_city"/>
+                            <field name="needs_transfer"/>
+                            <field name="pickup_address" invisible="not needs_transfer"/>
+                            <field name="return_address" invisible="not needs_transfer"/>
+                            <field name="transfer_task_id" invisible="not needs_transfer"/>
                         </group>
                         <group string="Avance">
                             <field name="progress" widget="progressbar"/>
@@ -130,6 +139,8 @@
                 <filter name="open" string="En taller" domain="[('state', 'not in', ('delivered', 'cancelled'))]"/>
                 <filter name="delivered" string="Entregados" domain="[('state', '=', 'delivered')]"/>
                 <filter name="portal_maintenance" string="Mantenciones pedidas en el portal" domain="[('is_portal_request', '=', True)]"/>
+                <filter name="to_confirm" string="Por confirmar" domain="[('state', '=', 'requested')]"/>
+                <filter name="with_transfer" string="Con traslado" domain="[('needs_transfer', '=', True)]"/>
                 <group>
                     <filter name="group_workshop" string="Taller" context="{'group_by': 'workshop_id'}"/>
                     <filter name="group_state" string="Estado" context="{'group_by': 'state'}"/>

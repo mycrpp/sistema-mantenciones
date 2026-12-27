@@ -46,7 +46,7 @@ class WorkshopTrackingPortal(CustomerPortal):
             if key != "dashboard" or self._wift_show_dashboard()
         ]
         pending_maintenance = (
-            Visit.search_count([("request_type", "=", "maintenance"), ("state", "=", "scheduled")])
+            Visit.search_count([("request_type", "=", "maintenance"), ("state", "in", ("requested", "scheduled"))])
             if not request.env.user._is_public() and Visit.has_access("read") else 0)
         return {
             "wift_sections": sections,
@@ -171,9 +171,10 @@ class WorkshopTrackingPortal(CustomerPortal):
     # Sección Mantenciones -----------------------------------------------------
     def _maintenance_searchbar_filters(self):
         return {
-            "pending": {"label": _("Agendadas"), "domain": [("state", "=", "scheduled")]},
+            "requested": {"label": _("Solicitadas"), "domain": [("state", "=", "requested")]},
+            "pending": {"label": _("Confirmadas"), "domain": [("state", "=", "scheduled")]},
             "progress": {"label": _("En curso"),
-                         "domain": [("state", "not in", ("scheduled", "delivered", "cancelled"))]},
+                         "domain": [("state", "not in", ("requested", "scheduled", "delivered", "cancelled"))]},
             "done": {"label": _("Terminadas"), "domain": [("state", "=", "delivered")]},
             "cancelled": {"label": _("Canceladas"), "domain": [("state", "=", "cancelled")]},
             "all": {"label": _("Todas"), "domain": []},
@@ -247,50 +248,82 @@ class WorkshopTrackingPortal(CustomerPortal):
     def _maintenance_workshops(self):
         return request.env["res.partner"].sudo().search([("is_workshop", "=", True)], order="name")
 
+    def _maintenance_regions(self):
+        return request.env["res.country.state"].sudo().search(
+            [("country_id.code", "=", "CL")], order="name")
+
     @http.route(["/my/mantenciones/nueva", "/my/taller/mantencion"], type="http", auth="user",
                 website=True, methods=["GET", "POST"])
     def portal_workshop_maintenance_request(self, **post):
+        Visit = request.env["fleet.workshop.visit"].sudo()
         vehicles = self._maintenance_vehicles()
         workshops = self._maintenance_workshops()
+        regions = self._maintenance_regions()
+        customer = request.env.user.partner_id.commercial_partner_id.sudo()
+        min_date = Visit._min_request_date()
         error = {}
         if request.httprequest.method == "POST":
             vehicle = vehicles.filtered(lambda v: str(v.id) == post.get("vehicle_id"))
             workshop = workshops.filtered(lambda w: str(w.id) == post.get("workshop_id"))
+            region = regions.filtered(lambda r: str(r.id) == post.get("region_id"))
+            city = (post.get("city") or "").strip()
             reason = (post.get("reason") or "").strip()
             if not vehicle:
                 error["vehicle_id"] = _("Selecciona uno de tus vehículos.")
             if not workshop:
                 error["workshop_id"] = _("Selecciona un taller.")
+            if not region:
+                error["region_id"] = _("Selecciona la región donde está el vehículo.")
             if not reason:
                 error["reason"] = _("Cuéntanos qué mantención necesitas.")
+            # Fecha: solo día, desde dos semanas en adelante para alcanzar a coordinar
             date_in = False
-            if post.get("date_in"):
-                # El navegador envía la hora local del cliente (AAAA-MM-DDTHH:MM); Odoo guarda en UTC.
-                try:
-                    local_dt = datetime.strptime(post["date_in"][:16], "%Y-%m-%dT%H:%M")
-                    tz = pytz.timezone(request.env.user.tz or "America/Santiago")
-                    date_in = tz.localize(local_dt).astimezone(pytz.utc).replace(tzinfo=None)
-                except (ValueError, pytz.UnknownTimeZoneError):
-                    error["date_in"] = _("Fecha no válida.")
+            try:
+                requested_day = datetime.strptime((post.get("date_in") or "")[:10], "%Y-%m-%d").date()
+            except ValueError:
+                requested_day = None
+            if not requested_day:
+                error["date_in"] = _("Elige una fecha en el calendario.")
+            elif requested_day < min_date:
+                error["date_in"] = _("La fecha debe ser desde el %s, para alcanzar a coordinar.",
+                                     min_date.strftime("%d-%m-%Y"))
+            else:
+                tz = pytz.timezone(request.env.user.tz or "America/Santiago")
+                local_dt = datetime.combine(requested_day, datetime.min.time()).replace(hour=9)
+                date_in = tz.localize(local_dt).astimezone(pytz.utc).replace(tzinfo=None)
+            needs_transfer = Visit._transfer_applies(customer, region, city)
+            pickup = (post.get("pickup_address") or "").strip()
+            same_return = bool(post.get("same_return"))
+            return_address = pickup if same_return else (post.get("return_address") or "").strip()
+            if needs_transfer:
+                if not pickup:
+                    error["pickup_address"] = _("Indica dónde retiramos el vehículo.")
+                if not return_address:
+                    error["return_address"] = _("Indica dónde lo devolvemos.")
             try:
                 odometer = float((post.get("odometer") or "0").replace(".", "").replace(",", "."))
             except ValueError:
                 odometer = 0.0
             if not error:
                 user_partner = request.env.user.partner_id
-                visit = request.env["fleet.workshop.visit"].sudo().create({
+                visit = Visit.create({
                     "vehicle_id": vehicle.id,
                     "partner_id": vehicle.driver_id.commercial_partner_id.id,
                     "workshop_id": workshop.id,
                     "company_id": vehicle.company_id.id or request.env.company.id,
-                    "state": "scheduled",
+                    "state": "requested",
                     "request_type": "maintenance",
                     "is_portal_request": True,
                     "requested_by_id": user_partner.id,
                     "user_id": vehicle.manager_id.id or False,
-                    "date_in": date_in or fields.Datetime.now(),
+                    "date_in": date_in,
                     "odometer": odometer,
                     "reason": reason,
+                    "service_state_id": region.id,
+                    "service_city": city or False,
+                    "needs_transfer": needs_transfer,
+                    "pickup_address": pickup if needs_transfer else False,
+                    "return_address": return_address if needs_transfer else False,
                 })
                 files = [f for f in request.httprequest.files.getlist("attachments") if f and f.filename]
                 if files:
@@ -301,14 +334,20 @@ class WorkshopTrackingPortal(CustomerPortal):
                         "res_id": visit.id,
                     } for f in files])
                     visit.update_ids[:1].attachment_ids = [(6, 0, attachments.ids)]
-                visit._notify_maintenance_request()
+                visit._after_portal_request()
                 return request.redirect("/my/taller/%s?solicitud=1" % visit.id)
 
+        metropolitana = request.env.ref("base.state_cl_13", raise_if_not_found=False)
         values = self._prepare_portal_layout_values()
         values.update({
             "page_name": "workshop_maintenance",
             "vehicles": vehicles,
             "workshops": workshops,
+            "regions": regions,
+            "metropolitana_id": metropolitana.id if metropolitana else 0,
+            "tier_allows_transfer": customer.fleet_customer_tier in Visit.TRANSFER_TIERS,
+            "min_date": min_date.isoformat(),
+            "min_date_label": min_date.strftime("%d-%m-%Y"),
             "preselected_plate": normalize_plate(post.get("patente")),
             "post": post,
             "error": error,

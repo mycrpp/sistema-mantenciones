@@ -6,7 +6,7 @@
     "category": "Human Resources/Fleet",
     "author": "Wift",
     "license": "LGPL-3",
-    "depends": ["fleet", "portal", "mail"],
+    "depends": ["fleet", "portal", "mail", "project"],
     "data": [
         "security/security.xml",
         "security/ir.model.access.csv",
@@ -17,10 +17,12 @@
         "views/fleet_vehicle_views.xml",
         "views/portal_templates.xml",
         "views/mail_templates.xml",
+        "views/res_config_settings_views.xml",
     ],
     "assets": {
         "web.assets_frontend": [
             "wift_taller_seguimiento/static/src/scss/portal_taller.scss",
+            "wift_taller_seguimiento/static/src/js/maintenance_request.js",
         ],
     },
     "installable": True,

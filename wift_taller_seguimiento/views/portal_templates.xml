@@ -174,8 +174,13 @@
                             <div t-if="maintenance_submitted" class="alert alert-success mb-3">
                                 <i class="fa fa-check-circle me-1"/> ¡Listo! Recibimos tu solicitud de mantención. Ya avisamos al taller y al encargado de tu vehículo.
                             </div>
-                            <div t-if="visit.state == 'scheduled'" class="alert alert-info mb-3">
-                                <i class="fa fa-calendar me-1"/> Mantención agendada. El taller confirmará la hora de ingreso; te avisaremos por correo.
+                            <div t-if="visit.state == 'requested'" class="alert alert-info mb-3">
+                                <i class="fa fa-hourglass-half me-1"/> Solicitud recibida. El encargado de mantenciones la revisará y te avisaremos cuando quede confirmada.
+                            </div>
+                            <div t-if="visit.state == 'scheduled'" class="alert alert-success mb-3">
+                                <i class="fa fa-calendar-check-o me-1"/> Mantención confirmada para el <span t-field="visit.date_in" t-options="{'widget': 'date'}"/>.
+                                <t t-if="visit.needs_transfer"> Retiraremos el vehículo en <b t-out="visit.pickup_address"/>.</t>
+                                <t t-else=""> Lleva el vehículo a <b t-out="visit.workshop_id.name"/> ese día.</t>
                             </div>
                             <div t-if="visit.state == 'waiting_approval'" class="alert alert-warning mb-3">
                                 <i class="fa fa-exclamation-circle me-1"/> El taller está esperando la aprobación del presupuesto para continuar.
@@ -299,12 +304,13 @@
             <div class="o_wift_portal">
             <t t-call="wift_taller_seguimiento.wift_portal_nav"/>
             <h1 class="o_wift_title">Solicitar mantención 🔧</h1>
-            <p class="text-muted">Elige tu vehículo y el taller. Avisaremos al taller y al encargado del vehículo apenas la envíes.</p>
+            <p class="text-muted">Elige tu vehículo, el taller y la fecha. El encargado revisará la solicitud y te avisaremos cuando quede confirmada.</p>
             <div t-if="not vehicles" class="alert alert-info mt-3">
                 No encontramos vehículos asociados a tu empresa. Escríbenos y lo revisamos.
             </div>
             <div t-else="" class="card o_wift_card mt-3">
-                <form action="/my/taller/mantencion" method="post" enctype="multipart/form-data" class="card-body o_wift_maintenance_form">
+                <form action="/my/mantenciones/nueva" method="post" enctype="multipart/form-data" class="card-body o_wift_maintenance_form"
+                      t-att-data-metropolitana="metropolitana_id" t-att-data-transfer-tier="'1' if tier_allows_transfer else '0'">
                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                     <div class="row g-3">
                         <div class="col-md-6">
@@ -335,9 +341,30 @@
                             <div class="invalid-feedback" t-out="error.get('workshop_id')"/>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label fw-bold" for="date_in">Fecha y hora preferida</label>
-                            <input type="datetime-local" name="date_in" id="date_in" t-att-value="post.get('date_in')"
+                            <label class="form-label fw-bold" for="region_id">Región donde está el vehículo *</label>
+                            <select name="region_id" id="region_id" required="required"
+                                    t-attf-class="form-select #{'is-invalid' if error.get('region_id') else ''}">
+                                <option value="">Selecciona la región…</option>
+                                <t t-foreach="regions" t-as="r">
+                                    <option t-att-value="r.id" t-att-selected="str(r.id) == post.get('region_id')"
+                                            t-out="'Región Metropolitana' if r.id == metropolitana_id else r.name"/>
+                                </t>
+                            </select>
+                            <div class="invalid-feedback" t-out="error.get('region_id')"/>
+                        </div>
+                        <div class="col-md-6 o_wift_city" t-att-style="'' if post.get('region_id') == str(metropolitana_id) else 'display: none;'">
+                            <label class="form-label fw-bold" for="city">Ciudad</label>
+                            <select name="city" id="city" class="form-select">
+                                <option value="Santiago" t-att-selected="post.get('city', 'Santiago') == 'Santiago'">Santiago</option>
+                                <option value="Otra ciudad RM" t-att-selected="post.get('city') == 'Otra ciudad RM'">Otra ciudad de la Región Metropolitana</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold" for="date_in">Fecha de la mantención *</label>
+                            <input type="date" name="date_in" id="date_in" required="required"
+                                   t-att-min="min_date" t-att-value="post.get('date_in')"
                                    t-attf-class="form-control #{'is-invalid' if error.get('date_in') else ''}"/>
+                            <div class="form-text">Desde el <t t-out="min_date_label"/>: necesitamos dos semanas para coordinar.</div>
                             <div class="invalid-feedback" t-out="error.get('date_in')"/>
                         </div>
                         <div class="col-md-6">
@@ -352,6 +379,33 @@
                                       placeholder="Ej: mantención de los 45.000 km, cambio de aceite y revisión de frenos"
                                       t-out="post.get('reason')"/>
                             <div class="invalid-feedback" t-out="error.get('reason')"/>
+                        </div>
+                        <!-- Traslado: solo clientes Estándar, Premium o VIP en Santiago -->
+                        <div class="col-12 o_wift_transfer" t-att-style="'' if tier_allows_transfer and post.get('region_id') == str(metropolitana_id) and post.get('city', 'Santiago') == 'Santiago' else 'display: none;'">
+                            <div class="alert alert-info mb-3"><i class="fa fa-truck me-1"/> Retiramos el vehículo y te lo devolvemos. Indica las direcciones.</div>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold" for="pickup_address">Dirección de retiro *</label>
+                                    <input type="text" name="pickup_address" id="pickup_address" t-att-value="post.get('pickup_address')"
+                                           placeholder="Calle, número y comuna"
+                                           t-attf-class="form-control #{'is-invalid' if error.get('pickup_address') else ''}"/>
+                                    <div class="invalid-feedback" t-out="error.get('pickup_address')"/>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold" for="return_address">Dirección de devolución *</label>
+                                    <input type="text" name="return_address" id="return_address" t-att-value="post.get('return_address')"
+                                           placeholder="Calle, número y comuna"
+                                           t-attf-class="form-control #{'is-invalid' if error.get('return_address') else ''}"/>
+                                    <div class="form-check mt-1">
+                                        <input type="checkbox" class="form-check-input" name="same_return" id="same_return" value="1" t-att-checked="post.get('same_return')"/>
+                                        <label class="form-check-label small" for="same_return">Devolver en la misma dirección del retiro</label>
+                                    </div>
+                                    <div class="invalid-feedback" t-out="error.get('return_address')"/>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 o_wift_no_transfer" t-att-style="'display: none;' if not post.get('region_id') or (tier_allows_transfer and post.get('region_id') == str(metropolitana_id) and post.get('city', 'Santiago') == 'Santiago') else ''">
+                            <div class="alert alert-light border mb-0"><i class="fa fa-map-marker me-1"/> En este caso no hay traslado: lleva el vehículo al taller el día elegido.</div>
                         </div>
                         <div class="col-12">
                             <label class="form-label fw-bold" for="attachments">Fotos (opcional)</label>

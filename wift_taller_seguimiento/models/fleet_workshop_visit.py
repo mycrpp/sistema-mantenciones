@@ -1,5 +1,7 @@
 from urllib.parse import quote_plus
 
+from datetime import timedelta
+
 from markupsafe import Markup
 
 from odoo import _, api, fields, models
@@ -9,7 +11,8 @@ from .plate import format_plate, normalize_plate
 
 # Orden del flujo de reparación. El porcentaje se usa en la barra de progreso del portal.
 WORKSHOP_STATES = [
-    ("scheduled", "Agendado"),
+    ("requested", "Solicitado"),
+    ("scheduled", "Confirmado"),
     ("received", "Recibido en taller"),
     ("diagnosis", "En diagnóstico"),
     ("waiting_approval", "Esperando aprobación"),
@@ -21,6 +24,7 @@ WORKSHOP_STATES = [
     ("cancelled", "Cancelado"),
 ]
 STATE_PROGRESS = {
+    "requested": 0,
     "scheduled": 0,
     "received": 10,
     "diagnosis": 25,
@@ -88,6 +92,16 @@ class FleetWorkshopVisit(models.Model):
         domain=[("visible_on_portal", "=", True)], string="Actualizaciones visibles")
     last_update_date = fields.Datetime(
         string="Última actualización", compute="_compute_last_update", store=True)
+    # Lugar del servicio y traslado (solicitudes desde el portal)
+    service_state_id = fields.Many2one(
+        "res.country.state", string="Región", domain="[('country_id.code', '=', 'CL')]")
+    service_city = fields.Char(string="Ciudad")
+    needs_transfer = fields.Boolean(
+        string="Con traslado", readonly=True, copy=False,
+        help="Wift retira y devuelve el vehículo (cliente Estándar, Premium o VIP en Santiago).")
+    pickup_address = fields.Char(string="Dirección de retiro")
+    return_address = fields.Char(string="Dirección de devolución")
+    transfer_task_id = fields.Many2one("project.task", string="Tarea de traslado", readonly=True, copy=False)
     request_type = fields.Selection(
         [("repair", "Reparación"), ("maintenance", "Mantención")],
         string="Tipo de ingreso", default="repair", required=True, tracking=True)
@@ -249,6 +263,69 @@ class FleetWorkshopVisit(models.Model):
             "is_state_change": True,
         })
 
+    # Reglas de la solicitud ----------------------------------------------------
+    MIN_NOTICE_DAYS = 14
+    TRANSFER_TIERS = ("estandar", "premium", "vip")
+
+    @api.model
+    def _min_request_date(self):
+        """Primera fecha que el cliente puede pedir: dos semanas desde hoy, para coordinar."""
+        return fields.Date.context_today(self) + timedelta(days=self.MIN_NOTICE_DAYS)
+
+    @api.model
+    def _transfer_applies(self, customer, region, city):
+        """Hay traslado solo para clientes Estándar, Premium o VIP en Santiago (Región Metropolitana).
+        Los clientes Operativos o de otras regiones llevan el vehículo al taller."""
+        metropolitana = self.env.ref("base.state_cl_13", raise_if_not_found=False)
+        return bool(
+            customer.commercial_partner_id.fleet_customer_tier in self.TRANSFER_TIERS
+            and metropolitana and region == metropolitana
+            and (city or "").strip().lower() == "santiago")
+
+    def _get_transfer_project(self):
+        self.ensure_one()
+        project = self.company_id.workshop_transfer_project_id
+        if not project:
+            Project = self.env["project.project"].sudo()
+            project = Project.search([("name", "=ilike", "traslados")], limit=1) or Project.create(
+                {"name": "Traslados", "company_id": self.company_id.id})
+        return project
+
+    def _create_transfer_task(self):
+        for visit in self.filtered(lambda v: v.needs_transfer and not v.transfer_task_id):
+            project = visit._get_transfer_project()
+            plate = visit.license_plate or visit.vehicle_id.display_name
+            description = Markup(
+                "<p><b>%s</b> %s</p><ul><li><b>%s</b> %s</li><li><b>%s</b> %s</li>"
+                "<li><b>%s</b> %s</li><li><b>%s</b> %s</li><li><b>%s</b> %s</li></ul>"
+            ) % (
+                _("Traslado para mantención"), visit.name,
+                _("Vehículo:"), "%s (%s)" % (plate, visit.vehicle_id.model_id.display_name or ""),
+                _("Cliente:"), visit.partner_id.display_name or "-",
+                _("Retiro en:"), visit.pickup_address or "-",
+                _("Devolución en:"), visit.return_address or "-",
+                _("Taller:"), "%s, %s" % (visit.workshop_id.name, visit.workshop_address or ""),
+            )
+            visit.transfer_task_id = self.env["project.task"].sudo().create({
+                "name": _("Traslado %(plate)s · %(ref)s", plate=plate, ref=visit.name),
+                "project_id": project.id,
+                "partner_id": visit.partner_id.id,
+                "date_deadline": visit.date_in,
+                "description": description,
+            })
+
+    def _after_portal_request(self):
+        """Se llama después de crear una solicitud desde el portal."""
+        self._create_transfer_task()
+        self._notify_maintenance_request()
+
+    def action_confirm_maintenance(self):
+        """El encargado confirma la mantención: pasa de Solicitado a Confirmado y avisa al cliente."""
+        to_confirm = self.filtered(lambda v: v.state == "requested")
+        if to_confirm:
+            to_confirm.write({"state": "scheduled"})
+        return True
+
     # Solicitudes de mantención desde el portal ---------------------------------
     def _get_maintenance_notify_partners(self):
         """Quién recibe el aviso de una mantención pedida en el portal: el taller
@@ -262,7 +339,7 @@ class FleetWorkshopVisit(models.Model):
             partners = visit._get_maintenance_notify_partners()
             if partners:
                 visit.message_subscribe(partner_ids=partners.ids)
-            fmt = lambda dt: fields.Datetime.context_timestamp(visit, dt).strftime("%d-%m-%Y %H:%M") if dt else "-"
+            fmt = lambda dt: fields.Datetime.context_timestamp(visit, dt).strftime("%d-%m-%Y") if dt else "-"
             km = ("{:,.0f}".format(visit.odometer).replace(",", ".") + " km") if visit.odometer else "-"
             body = Markup(
                 "<p><b>%s</b></p><ul>"
@@ -274,10 +351,16 @@ class FleetWorkshopVisit(models.Model):
                 _("Cliente:"), visit.partner_id.display_name or "-",
                 _("Solicitado por:"), visit.requested_by_id.display_name or "-",
                 _("Taller:"), visit.workshop_id.display_name or "-",
-                _("Fecha preferida:"), fmt(visit.date_in),
+                _("Fecha solicitada:"), fmt(visit.date_in),
                 _("Kilometraje:"), km,
                 visit.reason or "",
             )
+            if visit.needs_transfer:
+                body += Markup("<p><b>%s</b> %s<br/><b>%s</b> %s</p>") % (
+                    _("Retiro en:"), visit.pickup_address or "-",
+                    _("Devolución en:"), visit.return_address or "-")
+            else:
+                body += Markup("<p>%s</p>") % _("Sin traslado: el cliente lleva el vehículo al taller.")
             visit.message_post(
                 body=body,
                 subject=_("Mantención solicitada: %(plate)s (%(ref)s)",
