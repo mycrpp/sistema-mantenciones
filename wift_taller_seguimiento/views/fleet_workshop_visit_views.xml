@@ -43,6 +43,7 @@
                         <group string="Fechas">
                             <field name="date_in"/>
                             <field name="date_estimated"/>
+                            <field name="pickup_datetime"/>
                             <field name="date_out" invisible="state != 'delivered'"/>
                         </group>
                         <group string="Lugar y traslado" invisible="not service_state_id and not needs_transfer">

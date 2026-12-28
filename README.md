@@ -115,3 +115,11 @@ Cuando el GPS indica que a una patente le quedan **2.000 km o menos** para su pr
 - Km de anticipación (2.000 por defecto).
 
 Para WhatsApp, crea en Odoo una plantilla sobre el modelo **Vehículo**, aprobada por Meta, y elígela en Ajustes → Taller → Plantilla de aviso de mantención por km.
+
+## Avisos de "En mantención" y hora de retiro
+
+- Cuando una **mantención** pasa a "En reparación", el cliente recibe el aviso **"En mantención"** (correo y/o WhatsApp, según su ficha) y lo ve en el portal. Las reparaciones siguen diciendo "En reparación".
+- En el ingreso a taller hay un campo **Hora de retiro**. Al guardarlo se avisa al cliente:
+  - **Sin traslado** (clientes Operativos, o cualquier cliente fuera de Santiago): "Hora de retiro en el taller", con fecha, hora y dirección del taller.
+  - **Con traslado** (Estándar, Premium y VIP en Santiago): "Hora de salida hacia tu dirección", con fecha, hora y dirección de devolución.
+- Los tres textos se cambian en **Ajustes → Taller → Textos de los avisos al cliente**. Marcadores disponibles: `{patente}`, `{modelo}`, `{cliente}`, `{taller}`, `{direccion_taller}`, `{direccion_devolucion}`, `{fecha}`, `{hora}`.

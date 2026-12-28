@@ -81,6 +81,11 @@ class FleetWorkshopVisit(models.Model):
         string="Fecha de ingreso", required=True, default=fields.Datetime.now, tracking=True)
     date_estimated = fields.Datetime(string="Entrega estimada", tracking=True)
     date_out = fields.Datetime(string="Fecha de entrega", tracking=True, copy=False)
+    pickup_datetime = fields.Datetime(
+        string="Hora de retiro", tracking=True, copy=False,
+        help="Hora en que el vehículo está listo para salir del taller. Al guardarla se avisa al cliente: "
+             "si no tiene traslado (operativo o fuera de Santiago), que lo retire en el taller; "
+             "si tiene traslado, que a esa hora sale hacia su dirección de devolución.")
     odometer = fields.Float(string="Kilometraje al ingreso")
     reason = fields.Text(string="Motivo del ingreso")
     user_id = fields.Many2one(
@@ -176,6 +181,8 @@ class FleetWorkshopVisit(models.Model):
         for visit in visits:
             visit._add_state_update()
             visit._subscribe_customer()
+            if visit.pickup_datetime:
+                visit._add_pickup_update()
         return visits
 
     def write(self, vals):
@@ -185,6 +192,9 @@ class FleetWorkshopVisit(models.Model):
         if "state" in vals:
             for visit in self:
                 visit._add_state_update()
+        if vals.get("pickup_datetime"):
+            for visit in self:
+                visit._add_pickup_update()
         if "partner_id" in vals:
             self._subscribe_customer()
         return res
@@ -256,11 +266,64 @@ class FleetWorkshopVisit(models.Model):
         """Registra automáticamente una actualización visible cuando cambia el estado."""
         self.ensure_one()
         label = dict(self._fields["state"].selection).get(self.state)
+        description = False
+        if self.request_type == "maintenance" and self.state == "in_repair":
+            label = _("En mantención")
+            description = self._format_customer_text(self.company_id.workshop_msg_in_maintenance)
         self.env["fleet.workshop.visit.update"].create({
             "visit_id": self.id,
             "title": label,
+            "description": description,
             "state": self.state,
             "is_state_change": True,
+        })
+
+    # Textos de los avisos (editables en Ajustes → Taller) ------------------------
+    def _customer_text_values(self):
+        self.ensure_one()
+        local = lambda dt: fields.Datetime.context_timestamp(
+            self.with_context(tz=self.partner_id.tz or self.env.user.tz or "America/Santiago"), dt) if dt else None
+        pickup = local(self.pickup_datetime)
+        return {
+            "patente": self.license_plate or "",
+            "modelo": self.vehicle_id.model_id.display_name or "",
+            "cliente": self.partner_id.name or "",
+            "taller": self.workshop_id.name or "",
+            "direccion_taller": self.workshop_address or "",
+            "direccion_devolucion": self.return_address or "",
+            "fecha": pickup.strftime("%d-%m-%Y") if pickup else "",
+            "hora": pickup.strftime("%H:%M") if pickup else "",
+        }
+
+    def _format_customer_text(self, template):
+        """Reemplaza {patente}, {hora}, {fecha}, {taller}, etc. Un marcador desconocido queda tal cual."""
+        if not template:
+            return False
+        values = self._customer_text_values()
+
+        class _Keep(dict):
+            def __missing__(self, key):
+                return "{%s}" % key
+        try:
+            return template.format_map(_Keep(values))
+        except (ValueError, IndexError):
+            return template
+
+    def _add_pickup_update(self):
+        """Aviso de la hora de retiro: en taller (sin traslado) o despacho a la dirección de devolución."""
+        self.ensure_one()
+        company = self.company_id
+        if self.needs_transfer:
+            title = _("Hora de salida hacia tu dirección")
+            template = company.workshop_msg_pickup_transfer
+        else:
+            title = _("Hora de retiro en el taller")
+            template = company.workshop_msg_pickup_workshop
+        self.env["fleet.workshop.visit.update"].create({
+            "visit_id": self.id,
+            "title": title,
+            "description": self._format_customer_text(template),
+            "state": self.state,
         })
 
     # Reglas de la solicitud ----------------------------------------------------

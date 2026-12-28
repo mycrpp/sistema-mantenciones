@@ -427,3 +427,43 @@ class TestWorkshopVisit(HttpCase):
         })
         task.x_km_gps = 58500
         self.assertEqual(self.vehicle.maintenance_alert_km_sent, 50000)
+
+    def test_in_maintenance_and_pickup_notifications(self):
+        """En mantención y hora de retiro avisan al cliente, con texto según haya traslado o no."""
+        self.customer.email = "flota@clienteuno.cl"
+        self.customer.tz = "America/Santiago"
+        Visit = self.env["fleet.workshop.visit"]
+        visit = Visit.create({
+            "vehicle_id": self.vehicle.id, "workshop_id": self.workshop.id,
+            "state": "scheduled", "request_type": "maintenance",
+        })
+        visit.action_in_repair()
+        in_maint = visit.update_ids.filtered(lambda u: u.state == "in_repair")
+        self.assertEqual(in_maint.title, "En mantención")
+        self.assertIn("ABCD-12", in_maint.description)
+        self.assertIn("Taller Los Andes", in_maint.description)
+        self.assertEqual(in_maint.notified_channels, "Correo")
+
+        # Sin traslado (operativo o fuera de Santiago): retiro en el taller
+        visit.pickup_datetime = "2027-01-15 20:30:00"  # 17:30 en Santiago
+        pickup = visit.update_ids.filtered(lambda u: u.title == "Hora de retiro en el taller")
+        self.assertEqual(len(pickup), 1)
+        self.assertIn("15-01-2027 a las 17:30", pickup.description)
+        self.assertIn("Av. Vicuña Mackenna 1234", pickup.description)
+        self.assertEqual(pickup.notified_channels, "Correo")
+
+        # Con traslado: sale hacia la dirección de devolución; texto editable
+        self.env.company.workshop_msg_pickup_transfer = "Sale a las {hora} a {direccion_devolucion} {desconocido}"
+        transfer = Visit.create({
+            "vehicle_id": self.vehicle.id, "workshop_id": self.workshop.id,
+            "state": "ready", "request_type": "maintenance",
+        })
+        transfer.sudo().write({"needs_transfer": True, "return_address": "Los Leones 100, Providencia"})
+        transfer.pickup_datetime = "2027-01-15 20:30:00"
+        out = transfer.update_ids.filtered(lambda u: u.title == "Hora de salida hacia tu dirección")
+        self.assertEqual(out.description, "Sale a las 17:30 a Los Leones 100, Providencia {desconocido}")
+
+        # Una reparación (no mantención) mantiene el texto "En reparación"
+        repair = Visit.create({"vehicle_id": self.vehicle.id, "workshop_id": self.workshop.id})
+        repair.action_in_repair()
+        self.assertEqual(repair.update_ids.filtered(lambda u: u.state == "in_repair").title, "En reparación")

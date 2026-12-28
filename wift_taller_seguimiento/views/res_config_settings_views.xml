@@ -13,6 +13,20 @@
                             <field name="workshop_transfer_project_id" options="{'no_create': True}"/>
                         </setting>
                     </block>
+                    <block title="Textos de los avisos al cliente" name="workshop_customer_texts">
+                        <setting string="En mantención"
+                                 help="Se envía cuando una mantención pasa a En mantención. Marcadores: {patente} {modelo} {cliente} {taller} {direccion_taller}.">
+                            <field name="workshop_msg_in_maintenance" class="w-100"/>
+                        </setting>
+                        <setting string="Hora de retiro: retiro en taller"
+                                 help="Para clientes sin traslado (Operativos o fuera de Santiago). Marcadores: {patente} {fecha} {hora} {taller} {direccion_taller}.">
+                            <field name="workshop_msg_pickup_workshop" class="w-100"/>
+                        </setting>
+                        <setting string="Hora de retiro: con traslado"
+                                 help="Para Estándar, Premium y VIP en Santiago. Marcadores: {patente} {fecha} {hora} {taller} {direccion_devolucion}.">
+                            <field name="workshop_msg_pickup_transfer" class="w-100"/>
+                        </setting>
+                    </block>
                     <block title="Aviso de mantención por km (GPS)" name="workshop_gps_alert">
                         <setting string="Proyecto GPS por patente"
                                  help="Proyecto con una tarea por patente donde el GPS guarda el kilometraje.">
